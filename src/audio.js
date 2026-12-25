@@ -2,6 +2,7 @@
 // once into buffers (synth.js). Either way playing one costs almost nothing mid-rally.
 import * as synth from './synth.js';
 import { DATA, TAKES, TAKE, TOUCH } from './hits.js';
+import { CLAPS } from './claps.js';
 
 /** Which recorded take fits this strength: near its place from soft to hard, never the one just played. */
 export function pickTake(list, hard, last, rnd = Math.random) {
@@ -23,6 +24,7 @@ export function oneBeat(d, sr, starts = Object.values(TAKES).flat()) {
 
 /** How loud the hall is next to the hit itself: about 14 dB below it. */
 export const ECHO = 0.09;
+const CLAP = 2, LONG = 0.67;      // how loud applause is, and from which k on it is for a long rally: ten shots
 
 export class Audio {
   constructor() { this.ctx = null; this.vol = 0.8; this.crowdVol = 0.5; }
@@ -40,22 +42,14 @@ export class Audio {
     for (const h of [0.08, 0.4, 0.72, 1]) { T.racket.push(some(3, () => synth.racket(sr, R, h))); T.brush.push(some(3, () => synth.racket(sr, R, h, 0.85))); T.edge.push(some(2, () => synth.racket(sr, R, h, 0, 1))); T.table.push(some(3, () => synth.table(sr, R, h))); }
     this.real = null; const raw = Uint8Array.from(atob(DATA), ch => ch.charCodeAt(0)).buffer;
     if (DATA) c.decodeAudioData(raw).then(b => { for (let i = 0; i < b.numberOfChannels; i++) oneBeat(b.getChannelData(i), b.sampleRate); this.real = b; }).catch(() => { /* keeps the worked-out sounds */ });
-    this.b = {}; const room = c.createConvolver(), wet = c.createGain(), pre = [synth.hall(sr, R), synth.hall(sr, R)], ir = c.createBuffer(2, pre[0].length, sr); ir.getChannelData(0).set(pre[0]); ir.getChannelData(1).set(pre[1]);
+    const room = c.createConvolver(), wet = c.createGain(), pre = [synth.hall(sr, R), synth.hall(sr, R)], ir = c.createBuffer(2, pre[0].length, sr); ir.getChannelData(0).set(pre[0]); ir.getChannelData(1).set(pre[1]);
     room.normalize = false; room.buffer = ir; wet.gain.value = ECHO; this.hits = c.createGain(); this.hits.gain.value = 1.3; this.hits.connect(this.master); this.hits.connect(room); room.connect(wet); wet.connect(this.master);
-    this.b.clap = make(3.2, (d) => {
-      const n = 900; for (let k = 0; k < n; k++) { const u = Math.random(), t0 = Math.pow(u, 1.25) * 2.8, a = 0.16 * (1 - t0 / 3.1) * Math.min(1, t0 * 7 + 0.15) * (0.4 + Math.random()), i0 = Math.floor(t0 * sr), L = Math.floor(sr * 0.012); let y1 = 0, y2 = 0; const f = 900 + Math.random() * 1500, r = 0.965, w = 6.2832 * f / sr; for (let i = 0; i < L * 2 && i0 + i < d.length; i++) { const x = i < L / 3 ? Math.random() * 2 - 1 : 0, y = x + 2 * r * Math.cos(w) * y1 - r * r * y2; y2 = y1; y1 = y; d[i0 + i] += y * a * 0.35; } }
-    });
+    this.claps = {}; for (const k in CLAPS) { this.claps[k] = []; for (const m of CLAPS[k]) c.decodeAudioData(Uint8Array.from(atob(m), ch => ch.charCodeAt(0)).buffer).then(b => this.claps[k].push(b)).catch(() => { /* no applause then */ }); }
     const hum = make(4, (d) => { let a = 0, b = 0; for (let i = 0; i < d.length; i++) { a += ((Math.random() * 2 - 1) - a) * 0.045; b += (a - b) * 0.25; d[i] = b * 1.2; } const m = Math.floor(sr * 0.4); for (let i = 0; i < m; i++) { const f = i / m; d[i] = d[i] * f + d[d.length - m + i] * (1 - f); } });
     const s = c.createBufferSource(); s.buffer = hum; s.loop = true; s.loopEnd = 3.6; this.humG = c.createGain(); this.humG.gain.value = 0.10 * this.crowdVol; s.connect(this.humG); this.humG.connect(this.master); s.start();
   }
   setVolumes(v, crowd) { this.vol = v; this.crowdVol = crowd; if (this.ctx) { this.master.gain.value = v; this.humG.gain.value = 0.10 * crowd; } }
   suspend() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend(); }
-  play(name, gain, rate, x) {
-    const c = this.ctx; if (!c || c.state !== 'running' || gain <= 0.004) return;
-    const s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner();
-    s.buffer = this.b[name]; s.playbackRate.value = rate; g.gain.value = gain; p.pan.value = Math.max(-0.8, Math.min(0.8, x * 0.5));
-    s.connect(g); g.connect(p); p.connect(this.master); s.start();
-  }
   /** One take of a hit. hard: 0 to 1, picks how it was struck; loud follows separately. */
   knock(list, hard, gain, rate, x, far) {
     const c = this.ctx; if (!c || c.state !== 'running' || gain <= 0.004) return;
@@ -71,6 +65,7 @@ export class Audio {
     s.connect(f); f.connect(g); g.connect(p); p.connect(this.master); s.start(0, at + TOUCH - 0.0015, TAKE - TOUCH);
   }
   event(e) {
+    if (e.type === 'racket' && e.shots === 1) this.hush(0.8);      // the next serve: the hall goes quiet
     if (e.again) return;      // a late swing carries on a ball that has already been touched, and heard
     if (this.real && (e.type === 'racket' || e.type === 'table')) {
       const far = e.z < 0;
@@ -88,5 +83,12 @@ export class Audio {
     } else if (e.type === 'net') this.knock(T.net, 0, Math.min(0.8, 0.15 + e.speed * 0.05), 1, e.x, false);
     else if (e.type === 'floor' || e.type === 'side') this.knock(T.floor, 0, Math.min(0.6, 0.06 + e.speed * 0.08) * k, 1, e.x, far);
   }
-  applause(k) { this.play('clap', this.crowdVol * k, 0.95 + Math.random() * 0.1, 0); }
+  /** k: how much there is to clap for, 0 to 1. From LONG on it is the fuller applause, at 1 the one for the match. */
+  applause(k) {
+    const c = this.ctx, gain = CLAP * this.crowdVol * k; if (!c || c.state !== 'running' || gain <= 0.004) return;
+    const list = this.claps[k >= 1 ? 'match' : k >= LONG ? 'game' : 'point'].filter((b, i, l) => l.length < 2 || b !== this.lastClap); if (!list.length) return;
+    this.hush(0.3); const s = c.createBufferSource(), g = c.createGain(); s.buffer = this.lastClap = list[Math.floor(Math.random() * list.length)]; s.playbackRate.value = 0.97 + Math.random() * 0.06; g.gain.value = gain; s.connect(g); g.connect(this.master); s.start(); this.clapping = { s, g };
+  }
+  /** Lets applause that is still going die away. */
+  hush(secs) { const a = this.clapping, c = this.ctx; if (!a || !c) return; this.clapping = null; a.g.gain.setTargetAtTime(0, c.currentTime, secs / 3); a.s.stop(c.currentTime + secs * 2); }
 }
