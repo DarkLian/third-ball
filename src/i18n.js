@@ -82,7 +82,7 @@ const ZH = {
   'Eye height': '視線高度', 'Up to 1.50 is through your own eyes, higher moves back behind you': '1.50 以下是你自己的眼睛，越高鏡頭越往你身後退',
   'Watch the opponent': '看著對手', 'Your view eases a little toward your opponent as they wind up, and back once they hit. Play stays the same': '對手準備擊球時，視線會緩緩移向對手，擊球後再回來，打球方式不變',
   'Steady view': '穩定視角', 'For motion sickness: no bobbing or tilting, and your view goes with your swing only a little. Play stays the same': '容易暈的人可以開啟：畫面不會晃動或歪斜，只會稍微跟著揮拍的身體移動，打球方式不變',
-  'Strike guide': '擊球提示圈', 'A ring that closes where and when to hit': '圓圈縮小的位置和時間，就是擊球的時機',
+  'Strike guide': '擊球提示圈', 'A ring that closes where and when to hit. The dot is where your hand meets the ball': '圓圈縮小的位置和時間，就是擊球的時機。圓點是你的手會碰到球的位置',
   'Text tips': '文字提示', 'Hints during play and advice after a lost point': '比賽中的提示，以及失分後的建議',
   'Show spin in color': '用顏色顯示旋轉', 'Orange topspin, blue backspin, purple sidespin, on the trail and on the ball': '橘色為上旋，藍色為下旋，紫色為側旋，軌跡和球上都會顯示',
   'Automatic footwork': '自動步法', 'Turn off to move yourself with W A S D': '關閉後，用 W A S D 自行移動',

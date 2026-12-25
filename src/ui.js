@@ -55,7 +55,7 @@ const OPTS = [
   ['range', 'eyes', 'Eye height', 'Up to 1.50 is through your own eyes, higher moves back behind you', 1.4, 1.9, 0.02, v => v.toFixed(2) + ' m'],
   ['check', 'steady', 'Steady view', 'For motion sickness: no bobbing or tilting, and your view goes with your swing only a little. Play stays the same'],
   ['check', 'watch', 'Watch the opponent', 'Your view eases a little toward your opponent as they wind up, and back once they hit. Play stays the same'],
-  ['check', 'guide', 'Strike guide', 'A ring that closes where and when to hit'],
+  ['check', 'guide', 'Strike guide', 'A ring that closes where and when to hit. The dot is where your hand meets the ball'],
   ['check', 'pad', 'Show the mouse', 'How your mouse moves, and the buttons and keys you hold, in a corner of the screen'],
   ['check', 'tips', 'Text tips', 'Hints during play and advice after a lost point'],
   ['check', 'spinColor', 'Show spin in color', 'Orange topspin, blue backspin, purple sidespin, on the trail and on the ball'],

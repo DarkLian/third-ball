@@ -34,13 +34,13 @@ for (const m of MOVES.filter(m => !only.length || only.includes(m.id))) {
       if (o.hit !== null && now > o.hit + .28) { press(false); hold(false); }
       if (o.hit !== null && o.landed === null) { const b = g.match.result; if (b) { o.landed = now; o.good = b.winner === 0; o.why = b.reason; } else if (g.match.hitter === 0 && g.match.bounced) { o.landed = now; o.good = true; } }
       T.mouse(x * dt / COUNT, -f * dt / COUNT); T.view.renderer.render = last ? real : () => {}; ts += dt * 1000; const fr = nextFrame; fr(ts);
-      const near = o.hit !== null ? now < o.hit + .16 : r.serve ? o.toss && now - o.toss > .34 : s.valid && s.t - now < .22 && o.phase === 'go';
-      return { go: o.phase === 'go', near: !!near, end: o.landed !== null && now > o.landed + .3 || (o.hit !== null && now > o.hit + 2.2), good: o.good, info: o.info, fh: o.fh, why: o.why, stuck: o.hit === null && o.phase === 'go' && g.time > o.start + 4 };
+      const near = p.hits > o.hits && o.hit === null ? 2 : o.hit !== null ? (now < o.hit + .07 ? 2 : now < o.hit + .22) : !r.serve && s.valid && s.t - now < .09 && o.phase === 'go' ? 2 : r.serve ? o.toss && now - o.toss > .34 : s.valid && s.t - now < .3 && o.phase === 'go';
+      return { go: o.phase === 'go', near: +near, end: o.landed !== null && now > o.landed + .3 || (o.hit !== null && now > o.hit + 2.2), good: o.good, info: o.info, fh: o.fh, why: o.why, stuck: o.hit === null && o.phase === 'go' && g.time > o.start + 4 };
     };
     nextFrame(0); ts = 0;
   }, m);
   let s = { go: false }, n = 0; for (let i = 0; i < 900 && !s.go; i++) s = await page.evaluate(() => { let r; for (let i = 0; i < 4; i++) r = step(.008, false); return r; });
-  while (!s.end && !s.stuck && n < 200) { const speed = s.near ? .22 : .75, dt = speed / FPS, k = Math.ceil(dt / .008); s = await page.evaluate(([dt, k]) => { let r; for (let i = 0; i < k; i++) r = step(dt / k, i === k - 1); return r; }, [dt, k]); writeFileSync(join(dir, String(n++).padStart(4, '0') + '.png'), await page.screenshot()); }
+  while (!s.end && !s.stuck && n < 200) { const speed = s.near === 2 ? .15 : s.near ? .24 : .75, dt = speed / FPS, k = Math.ceil(dt / .008); s = await page.evaluate(([dt, k]) => { let r; for (let i = 0; i < k; i++) r = step(dt / k, i === k - 1); return r; }, [dt, k]); writeFileSync(join(dir, String(n++).padStart(4, '0') + '.png'), await page.screenshot()); }
   const ok = s.good && s.fh === m.rec.fh, out = join(OUT, m.id + '.gif'); if (!ok) failed++;
   // the colours of the buttons and of the ring always get a place in the palette, however little of them there is
   const frames = ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(dir, '%04d.png')], small = `scale=${WIDE}:-1:flags=area`, table = join(dir, 'palette.rgba'), rgba = ['-f', 'rawvideo', '-pix_fmt', 'rgba'];

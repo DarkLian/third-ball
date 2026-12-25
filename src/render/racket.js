@@ -35,10 +35,11 @@ const easeOut = v => 1 - (1 - v) * (1 - v);
 const sm = v => { v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); };
 
 const LEVEL = 0.75;                // the same for up and down: drawn back near your eyes the paddle would look far below the ball. Not all of the way, or it hides the ball
-const DRAWN = { fh: 0.75, bh: 0.5 };      // see seen(). A forehand is drawn back out to the side, where the picture is widest: more of that has to go, or the paddle you line up with the ring is not where it counts. Not over the table, where the arm has no room
-const COCKED = 0.72;               // how far back the racket waits under a high ball, 1 a full back swing
+const DRAWN = { fh: 0.88, bh: 0.5 };      // see seen(). A forehand is drawn back out to the side, where the picture is widest: more of that has to go, or the paddle you line up with the ring is not where it counts. Not over the table, where the arm has no room
+const COCKED = 0.85;               // how far back the racket waits under a high ball, 1 a full back swing
 const CARRIED = 0.2;               // for so long after the hit the swing is drawn just as it goes, then the paddle comes back to where your hand aims
 const REACHES = 0.7, GIVES = 0.22;  // from the shoulder to the middle of the blade, in metres, for an arm that is nearly straight, and how much of anything beyond that the trunk gives
+const ROUND = { from: 0.27, by: 0.12, fh: 1, bh: 0.6, edge: 0.93, low: 0.9, let: 0.07, turn: 1.1 };      // a swing is an arc round your body. from, by: seconds before the hit at which the paddle leaves the line to the ring and goes out to the side and back, and by when it is there. fh, bh: how much of it. edge, low: never nearer the side and the lower edge of the picture than this. let: by so many seconds before the hit nothing holds it in the picture any more, so it comes up through the ball where the stroke really goes. turn: how soon after the hit the arm comes round, smaller is sooner
 const EDGE_AT = 0.82, NEAR = 0.34;      // see seen(): how near the edge of the picture, 1 is the edge itself, and how near your eyes, in metres
 const clampTo = (v, a, b) => (v < a ? a : v > b ? b : v);
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -51,17 +52,17 @@ const D2R = Math.PI / 180;
 // lift: how far the tip points up. roll: turn of the forearm along the handle: how far the forehand rubber looks up.
 const s3 = (move, turn, lift, roll) => ({ move, turn, lift, roll });
 const STROKE = {
-  top: [s3([[.14, -.17, -.17], [-.8, .34, .06]], [104, 66, -44], [-28, 24, 46], [-36, -44, -62]),      // low and behind, up over the ball, and right across: it finishes in front of the forehead on the other side, as a head camera on a player shows it
-    s3([[.05, -.155, -.08], [.17, .33, .2]], [-114, -84, -14], [-26, 4, 44], [32, 38, 48])],             // from beside the belly, forearm unrolls up and forward
-  back: [s3([[.07, .2, -.17], [-.07, -.13, .3]], [80, 60, 34], [48, 26, 0], [46, 48, 70]),         // from chest height, down and forward under it, blade laid open
+  top: [s3([[.24, -.2, -.42], [-1, .26, .02]], [104, 66, -44], [-28, 24, 46], [-36, -44, -62]),      // low and behind, up over the ball, and right across: it finishes in front of the forehead on the other side, as a head camera on a player shows it
+    s3([[-.02, -.18, -.14], [.3, .32, .16]], [-114, -84, -14], [-26, 4, 44], [32, 38, 48])],             // from beside the belly, forearm unrolls up and forward
+  back: [s3([[.15, .2, -.28], [-.07, -.13, .3]], [80, 60, 34], [48, 26, 0], [46, 48, 70]),         // from chest height, down and forward under it, blade laid open
     s3([[.03, .185, -.12], [.03, -.13, .31]], [-98, -80, -50], [40, 12, -4], [-44, -46, -66])],
-  flat: [s3([[.1, -.015, -.18], [-.4, .13, .2]], [100, 66, -14], [6, 28, 38], [-4, -5, -18]),         // straight through
-    s3([[.01, -.03, -.12], [.08, .07, .26]], [-106, -85, -30], [6, 8, 24], [4, 5, 14])],
+  flat: [s3([[.22, -.07, -.4], [-1, .3, -.2]], [100, 66, -34], [6, 28, 42], [-4, -5, -18]),         // straight through
+    s3([[-.02, -.05, -.16], [.2, .09, .23]], [-106, -85, -30], [6, 8, 24], [4, 5, 14])],
 };
 // A ball at shoulder height or above: you stand up close to the table, forearm and blade lie flat, along the end line at the height of the ball, and
 // sweep round and down through it. After slow motion of Qian Tianyi smashing lobs: the racket goes up behind the head first, the arm is level and nearly
 // straight at the hit, and then comes down across the body.
-const HIGH = [s3([[.17, .15, -.34], [-.36, -.42, .16]], [112, 90, 2], [64, 4, -22], [2, -14, -40]), s3([[-.03, .05, -.17], [.2, -.1, .27]], [-104, -88, -32], [9, 4, 4], [2, 16, 28])];
+const HIGH = [s3([[.24, .1, -.4], [-.6, -.42, .1]], [112, 90, 2], [64, 4, -22], [2, -14, -40]), s3([[-.03, .05, -.17], [.2, -.1, .27]], [-104, -88, -32], [9, 4, 4], [2, 16, 28])];
 // Sidespin: the elbow stays up, the forearm hangs from it and swings like a pendulum, so the blade is lowest at the ball and passes across it.
 // in: toward your own body. out: away from it. The heights come from the button that is held.
 const SIDE = {
@@ -117,7 +118,7 @@ export class RacketPose {
   constructor(dir, own) {
     this.dir = dir; this.own = own; this.wide = DRAWN.fh;
     this.pos = new THREE.Vector3(0, 1, -dir * 1.8); this.q = new THREE.Quaternion(); this.met = new THREE.Quaternion();
-    this.follow = { w: 26, y: 1, z: 1.75, vy: 0, vz: 0, ty: 1, tz: 1.75 }; this.pushT = 0; this.pushIn = 0.05; this.pushGo = 1; this.shown = new THREE.Vector3(); this.free = 1; this.moved = new THREE.Vector3(); this.over = new THREE.Vector3(); this.goes = new THREE.Vector3(); this.lastHit = 9; this.cam = null; this.ahead = 0.35; this.seeW = 0; this.line = 0; this.held = new THREE.Vector3(); this.arc = new THREE.Vector3(); this.outward = new THREE.Vector3(); this.tight = 0; this.gone = 0; this.rise = 0; this.deep = 0.7; this.liveK = 0; this.aimY = 0; this.lift = 0; this.fore = 0; this.fh = true; this.prep = 0; this.s = 1; this.sx = this.sy = this.sz = 0; this.stroke = 0; this.t = 0; this.pv = 0; this.from = 0; this.B = { x: 0, y: 0, z: 0, turn: [90, 84, 20], lift: [0, 5, 30], roll: [0, 0, 0] }; this.hold = 0; this.floor = 0.85; this.holdY = 0; this.tossT = 0; this.lastY = 0; this.high = 0; this.banana = this.curl = 0; this.W = blank(); this.K = blank(); this.raw = new THREE.Vector3(); this.err = new THREE.Vector3(); this.turn = 0; this.arm = { turn: { a: 20, v: 0 }, lift: { a: 26, v: 0 }, roll: { a: -20, v: 0 }, up: { a: 0, v: 0 }, out: { a: 0, v: 0 } }; this.load = 0; this.go = 0; this.turnT = -1; this.turn0 = 0; this.w0 = 0.55; this.path = new THREE.Vector3(0, 0, 1); this.pw = 0; this.S = 6; this.face = new THREE.Vector3(0, 0, -1); this.fw = 0; this.wind = 0; this.serve = own ? new OwnServe() : null; this.elbow = new THREE.Vector3(); this.elbowW = 0; this.lx = this.ly = this.lz = 0; this.ax = this.az = 0; this.flick = 0; this.wv = new THREE.Vector3();
+    this.follow = { w: 26, y: 1, z: 1.75, vy: 0, vz: 0, ty: 1, tz: 1.75 }; this.pushT = 0; this.pushIn = 0.05; this.pushGo = 1; this.shown = new THREE.Vector3(); this.free = 1; this.moved = new THREE.Vector3(); this.over = new THREE.Vector3(); this.goes = new THREE.Vector3(); this.lastHit = 9; this.cam = null; this.ahead = 0.35; this.seeW = 0; this.line = 0; this.round = 0; this.held = new THREE.Vector3(); this.arc = new THREE.Vector3(); this.outward = new THREE.Vector3(); this.tight = 0; this.gone = 0; this.rise = 0; this.deep = 0.7; this.liveK = 0; this.aimY = 0; this.lift = 0; this.fore = 0; this.fh = true; this.prep = 0; this.s = 1; this.sx = this.sy = this.sz = 0; this.stroke = 0; this.t = 0; this.pv = 0; this.from = 0; this.B = { x: 0, y: 0, z: 0, turn: [90, 84, 20], lift: [0, 5, 30], roll: [0, 0, 0] }; this.hold = 0; this.floor = 0.85; this.holdY = 0; this.tossT = 0; this.lastY = 0; this.high = 0; this.banana = this.curl = 0; this.W = blank(); this.K = blank(); this.raw = new THREE.Vector3(); this.err = new THREE.Vector3(); this.turn = 0; this.arm = { turn: { a: 20, v: 0 }, lift: { a: 26, v: 0 }, roll: { a: -20, v: 0 }, up: { a: 0, v: 0 }, out: { a: 0, v: 0 } }; this.load = 0; this.go = 0; this.turnT = -1; this.turn0 = 0; this.w0 = 0.55; this.path = new THREE.Vector3(0, 0, 1); this.pw = 0; this.S = 6; this.face = new THREE.Vector3(0, 0, -1); this.fw = 0; this.wind = 0; this.serve = own ? new OwnServe() : null; this.elbow = new THREE.Vector3(); this.elbowW = 0; this.lx = this.ly = this.lz = 0; this.ax = this.az = 0; this.flick = 0; this.wv = new THREE.Vector3();
   }
   /** One angle of the arm, moved like something with weight: it starts gently, never jumps and settles without swinging past. */
   ease(k, to, w, dt) { const o = this.arm[k], e = to - o.a, n = Math.ceil(dt / 0.004), h = dt / n; for (let i = 0; i < n; i++) { o.v += (w * w * (to - o.a) - 2 * w * o.v) * h; o.a += o.v * h; } return e; }
@@ -142,7 +143,7 @@ export class RacketPose {
     // the stroke that is coming, as it is worked out for the hit itself: its path, its speed and the angle of the blade
     const P = ctl.pre, known = P && P.on && coming && left < 0.3;
     if (known) { const S = Math.hypot(P.vx, P.vy, P.vz) || 1, f = 1 - Math.exp(-dt * (this.pw < 0.05 ? 1e3 : 26)); this.S += (S - this.S) * f; r.set(P.vx * hand / S, P.vy / S, P.vz * d / S); this.path.lerp(r, f).normalize(); }
-    this.pw += ((known ? 1 : 0) - this.pw) * (1 - Math.exp(-dt * 22));
+    this.pw += ((known ? 1 : 0) - this.pw) * (1 - Math.exp(-dt * (ctl.hi && ctl.due ? 75 : 22)));      // a smash is known only once you push
     const sh = ctl.short || 0, len = Math.min(0.64, 0.13 + this.S * 0.044) * (fh ? 1 : 0.78) * (1 - 0.45 * sh) * (1 + 0.2 * (ctl.load || 0)), T0 = Math.max(0.07 + 0.06 * this.banana, Math.min(0.2, 2 * len / this.S)), Tsw = mix(0.17, T0, this.pw);      // a forehand is the longer swing
     const k = Math.abs(A.turn.a) / 78, near1 = k > 1 ? 1 : k;
     const hq = (ctl.brushing || 0) * hand, H = HOLD[kind], sq2 = Math.abs(hq);
@@ -183,8 +184,8 @@ export class RacketPose {
       // the paddle leaves the ball at the speed of the swing and only ever slows down from there, first the way it was going, then round and over into the finish: one arc, with the turn of the trunk behind it.
       // an arm at full stretch (outward: away from the shoulder, tight: how nearly) does not stop there: it goes on round the shoulder
       if (a.t < this.lastHit) { this.arc.set(0, 0, 0); this.gone = 0; this.tight = 0; }
-      const far = Math.min(0.76, 0.24 + S * 0.047) * (a.fh ? 1 : 0.82) * (1 - (a.fh ? 0.5 : 0.2) * sh), v0 = Math.min(9.5, Math.max(2.2, S * 0.85)), tau = far / v0, step = Math.min(dt, a.t), n = Math.max(1, Math.ceil(step / 0.002)), TL = Math.hypot(T[0], T[1], T[2]) || 1;
-      for (let i = 0; i < n; i++) { const t0 = a.t - step + (i + 0.5) * step / n, c = sm(t0 / (tau * 1.9)), qx = a.vx / L * hand * (1 - c) + T[0] / TL * c, qy = a.vy / L * (1 - c) + T[1] / TL * c, qz = vf / L * (1 - c) + T[2] / TL * c, O = this.outward, u = Math.max(0, qx * O.x + qy * O.y + qz * O.z) * this.tight, wx = qx - O.x * u, wy = qy - O.y * u, wz = qz - O.z * u, ql = Math.hypot(wx, wy, wz) || 1, ds = v0 * Math.exp(-t0 / tau) * step / n; this.arc.x += wx / ql * ds; this.arc.y += wy / ql * ds; this.arc.z += wz / ql * ds; this.gone += ds / far; }
+      const far = Math.min(0.76, 0.24 + S * 0.047) * (a.fh ? 1.2 : 0.82) * (1 - (a.fh ? 0.5 : 0.2) * sh), v0 = Math.min(9.5, Math.max(2.2, S * 0.85)), tau = far / v0, step = Math.min(dt, a.t), n = Math.max(1, Math.ceil(step / 0.002)), TL = Math.hypot(T[0], T[1], T[2]) || 1;
+      for (let i = 0; i < n; i++) { const t0 = a.t - step + (i + 0.5) * step / n, c = sm(t0 / (tau * (a.fh ? ROUND.turn : 1.9))), qx = a.vx / L * hand * (1 - c) + T[0] / TL * c, qy = a.vy / L * (1 - c) + T[1] / TL * c, qz = vf / L * (1 - c) + T[2] / TL * c, O = this.outward, u = Math.max(0, qx * O.x + qy * O.y + qz * O.z) * this.tight, wx = qx - O.x * u, wy = qy - O.y * u, wz = qz - O.z * u, ql = Math.hypot(wx, wy, wz) || 1, ds = v0 * Math.exp(-t0 / tau) * step / n; this.arc.x += wx / ql * ds; this.arc.y += wy / ql * ds; this.arc.z += wz / ql * ds; this.gone += ds / far; }
       ox += this.arc.x * rest; oy += this.arc.y * rest; oz += this.arc.z * rest;
       const end = mix(f * (0.45 + 0.55 * big), 1, !a.fh && nb > 0.5 ? nb : 0), W = rest * (1 - wind * (1 - sm((left - 0.1) / 0.2)));
       tn += (through(K.turn, end) - tn) * W; lf += (through(K.lift, end) - lf) * W; rl += (through(K.roll, end) - rl) * W;
@@ -257,9 +258,11 @@ export class RacketPose {
    
     this.line = x.x / Math.max(0.35, -x.z); { const k = 1 - Math.exp(-dt * 14); this.liveK += ((live && a > 0.3 || a < 0.1 ? 1 : 0) - this.liveK) * k; this.aimY += ((aimed ? (s.y - py) * 0.7 : 0) - this.aimY) * k; r2.set(px, py + this.aimY, pz - this.ahead).applyMatrix4(cam.matrixWorldInverse); this.deep = Math.max(0.35, -r2.z); this.rise = r2.y / this.deep; }      // the line itself. For a place beside or behind your eyes, straight out to that side
     x.set(px, this.pos.y, pz).applyMatrix4(cam.matrixWorldInverse); this.wide += ((this.fh && aimed ? mix(DRAWN.bh, DRAWN.fh, clamp01((s.z - 1.15) / 0.2)) : DRAWN.bh) - this.wide) * (1 - Math.exp(-dt * 14)); const wide = this.wide + (1 - this.wide) * this.high, off = (r.x - x.x) * (1 - wide), after = a < CARRIED + 0.25 ? (this.free = sm((a - CARRIED) / 0.25)) : (this.free += (sm((this.left - 0.02) / 0.09) - this.free) * (1 - Math.exp(-dt * 75)));      // on the last stretch the paddle is where it really is: nothing is left to let go of at the hit
-    const X = r.x + (clampTo(this.line * d + off, -mx * 0.94, mx * 0.94) - r.x) * after, level = this.rise * d + (this.pos.y - py) * Math.min(1, d / this.deep), Y0 = r.y + (level - r.y) * LEVEL * (1 - this.high) * after * this.liveK, Y = live ? clampTo(Y0, -my * EDGE_AT + 0.02, my * EDGE_AT - 0.05) : Y0;
-    this.lift += ((Y - Y0) - this.lift) * (1 - Math.exp(-dt * 24));
-    x.set((X - r.x) * this.seeW, (Y0 - r.y + this.lift) * this.seeW, this.fore * this.seeW);
+    { const to = aimed ? sm((ROUND.from + 0.33 * this.high - (ctl.hi && !ctl.due ? s.t - ctl.now : this.left)) / ROUND.by) * (this.fh ? ROUND.fh : ROUND.bh) * (1 - (ctl.short || 0)) : a < CARRIED ? this.round : 0; this.round += (to - this.round) * (1 - Math.exp(-dt * 30)); } const go = this.round;      // out of the line and into the arc
+    const lets = aimed && a > 0.1 ? sm(this.left / (ROUND.let * (1 - 0.45 * this.high))) : a < CARRIED ? 0 : 1; if (lets < 0.05) this.lift = 0;      // gone at the hit, and not there again after it
+    const on = clampTo(this.line * d + off, -mx * 0.94, mx * 0.94), X1 = r.x + (on + (r.x - on) * go - r.x) * after, X = X1 + (clampTo(X1, -mx * ROUND.edge, mx * ROUND.edge) - X1) * go * lets, level = this.rise * d + (this.pos.y - py) * Math.min(1, d / this.deep), Y0 = r.y + (level - r.y) * LEVEL * (1 - this.high) * (1 - 0.7 * go) * after * this.liveK, low = mix(EDGE_AT, ROUND.low, go), Y = live ? clampTo(Y0, -my * low + 0.02 * (1 - go), my * EDGE_AT - 0.05) : Y0;
+    this.lift += ((Y - Y0) - this.lift) * (1 - Math.exp(-dt * (24 + 36 * go)));
+    x.set((X - r.x) * this.seeW, (Y0 - r.y + this.lift * lets) * this.seeW, this.fore * this.seeW);
     // a hit can still come sooner than expected. What was left then goes bit by bit, and never from one picture to the next
     if (a < this.lastHit) this.over.copy(this.moved).sub(x); else this.over.multiplyScalar(Math.exp(-dt * 20)); this.over.z = 0; x.add(this.over); this.moved.copy(x); x.applyQuaternion(cam.quaternion); this.pos.add(x);
   }

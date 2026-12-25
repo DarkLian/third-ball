@@ -158,6 +158,8 @@ export class View {
     const ring = (r0, r1, mat) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 56), mat); m.renderOrder = 4; this.scene.add(m); m.visible = false; return m; };
     this.guide = ring(0.94, 1, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, side: THREE.DoubleSide }));
     this.guideDot = ring(0.074, 0.08, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false, depthTest: false, toneMapped: false, side: THREE.DoubleSide }));
+    // while the paddle is drawn back it is not where it will hit. This spot is: it goes with your hand, and in the ring means on the ball
+    this.spot = ring(0, 0.018, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, side: THREE.DoubleSide })); this.spot.renderOrder = 5;
     this.marks = [0, 1, 2, 3].map(() => { const m = ring(0.55, 1, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, toneMapped: false })); m.rotation.x = -Math.PI / 2; m.userData.t = 9; return m; });
     this.mi = 0;
   }
@@ -220,16 +222,16 @@ export class View {
     // strike guide. The camera moves first, so that the ring sits exactly where you look
     this.updateCamera(dt, w, demo); cam.updateMatrixWorld();
     const s = p.strike, show = opt.guide && !demo && w.state === 'rally' && s.valid && w.match.hitter === 1;
-    this.guide.visible = this.guideDot.visible = show;
+    this.guide.visible = this.guideDot.visible = this.spot.visible = show;
     if (show) {
       const tc = Math.max(0, s.t - w.time), k = 0.085 + Math.min(0.5, tc) * 0.34;
       // if the point is outside the picture, the ring waits at the edge on that side, so you always see where to go
-      F.set(s.x, s.y, s.z).applyMatrix4(cam.matrixWorldInverse); { const t = Math.tan(cam.fov * Math.PI / 360), d = Math.max(0.45, -F.z), my = t * d * 0.86, mx = t * cam.aspect * d * 0.9; F.set(Math.max(-mx, Math.min(mx, F.x)), Math.max(-my, Math.min(my, F.y)), -d).applyMatrix4(cam.matrixWorld); }
-      this.guide.position.copy(F); this.guide.scale.setScalar(k);
+      const inside = x => { F.set(x, s.y, s.z).applyMatrix4(cam.matrixWorldInverse); const t = Math.tan(cam.fov * Math.PI / 360), d = Math.max(0.45, -F.z), my = t * d * 0.86, mx = t * cam.aspect * d * 0.9; return F.set(Math.max(-mx, Math.min(mx, F.x)), Math.max(-my, Math.min(my, F.y)), -d).applyMatrix4(cam.matrixWorld); };
+      this.spot.position.copy(inside(p.x)); this.spot.material.opacity = 0.9 * Math.min(1, this.pose.round * 1.5); this.guide.position.copy(inside(s.x)); this.guide.scale.setScalar(k);
       const ready = Math.hypot((p.x - s.x) / p.reach(s.x - p.x), p.offHeight(s.y) / p.assist.reachY) < 0.75;
       this.guide.material.color.setHex(ready ? 0x7dffb0 : 0xffffff); this.guide.material.opacity = 0.3 + 0.6 * (1 - Math.min(1, tc / 0.55));
       this.guideDot.position.copy(this.guide.position); this.guideDot.material.color.copy(this.guide.material.color);
-      this.guide.quaternion.copy(cam.quaternion); this.guideDot.quaternion.copy(cam.quaternion);
+      this.guide.quaternion.copy(cam.quaternion); this.guideDot.quaternion.copy(cam.quaternion); this.spot.quaternion.copy(cam.quaternion); this.spot.material.color.copy(this.guide.material.color);
     }
     for (const m of this.marks) { const u = m.userData; u.t += dts; m.visible = u.t < 0.5; if (m.visible) { m.scale.setScalar(0.02 + u.t * 0.16); m.material.opacity = 0.55 * (1 - u.t / 0.5); } }
 

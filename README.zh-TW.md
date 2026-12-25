@@ -175,6 +175,7 @@ node build.mjs https://darklian.github.io/third-ball/
 | 霸王擰的動作和球質 | `node test/banana.mjs` |
 | 早打偏斜線、晚打偏直線；拉拍再揮更快；顯示「正中」的球不會失誤 | `node test/timing.mjs` |
 | 正手和反手一樣容易碰到球 | `node test/forehand.mjs` |
+| 揮拍是繞著身體的弧線、球打在拍面中間，而不是把手伸出去碰球 | `node test/round.mjs` |
 | 手臂的樣子像真人、視角跟著揮拍移動、高球在身體前方擊球 | `node test/ownarm.mjs` |
 | 旋轉和你看到的揮拍一致 | `node test/seenspin.mjs` |
 | 可以選的來球，以及慢動作揮拍 | `node test/feeds.mjs` |

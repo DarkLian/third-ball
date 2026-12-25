@@ -17,16 +17,16 @@ export const COUNT_M = 0.0013;     // metres per mouse count at sensitivity 1
 // be before that counts as off-centre, and before it misses. carryV: how fast your feet take you to a wide ball. serveRisk: how much a badly timed or very hard push spoils a serve.
 // serveEarly: a push at most this many seconds before the thrown ball is down is the stroke. Before that your hand only moves the paddle.
 export const ASSISTS = {
-  // reach: how far off-centre the ball can be and still be hit. far: how many times further that is on the outside of a forehand. quick: see QUICK.
+  // reach: how far off-centre the ball can be and still be hit. far: how many times further that is on the outside of a forehand. quick, stay: see QUICK.
   // spinRead: how much of the incoming spin your wrist
   // early: a swing this many seconds before the ball still has all its power when the ball is there. late: a swing this long after the ball has touched a still paddle still carries it on.
   // compensates by itself. press: this near the middle of the blade a stroke pressed forward with W is safe. Further out it goes wrong sooner than any other. told: for such a stroke, this near is a clean hit and this far out is off-centre, in the word on the screen.
   // cross: how far, in metres, hitting well early or late moves the ball to the side. governor: how much of an over-hit is held back. memory: how long a swing stays "live".
-  casual:   { reach: 0.20, far: 1.25, quick: 1.2, press: 0.03, told: [0.025, 0.045], cross: 0.12, spinRead: 0.98, governor: 1.0, sure: 9, punch: true, maxTx: 0.62, memory: 0.13, early: 0.3, late: 0.12, twist: 0.0, lateToss: true,
+  casual:   { reach: 0.20, far: 1.25, quick: 1.2, stay: 0.75, press: 0.03, told: [0.025, 0.045], cross: 0.12, spinRead: 0.98, governor: 1.0, sure: 9, punch: true, maxTx: 0.62, memory: 0.13, early: 0.3, late: 0.12, twist: 0.0, lateToss: true,
               track: 1, slackY: 0.22, reachY: 0.2, armF: 1.05, armB: 0.42, stepV: 4.8, giveGround: 0.6, carryV: 4.8, serveRisk: 0, serveEarly: 0.3 },
-  standard: { reach: 0.15, quick: 0.8, press: 0.03, told: [0.025, 0.029], cross: 0.24, sure: 0.055, spinRead: 0.98, governor: 0.98, punch: true, maxTx: 0.72, memory: 0.085, early: 0.2, late: 0.08, twist: 0.03, lateToss: true,
+  standard: { reach: 0.15, far: 1.12, quick: 0.8, stay: 0.75, press: 0.03, told: [0.025, 0.029], cross: 0.24, sure: 0.055, spinRead: 0.98, governor: 0.98, punch: true, maxTx: 0.72, memory: 0.085, early: 0.2, late: 0.08, twist: 0.03, lateToss: true,
               track: 0.92, slackY: 0.065, reachY: 0.15, armF: 1, armB: 0.42, stepV: 4.4, giveGround: 0.48, carryV: 4, serveRisk: 0.6, serveEarly: 0.25 },
-  sim:      { reach: 0.11, quick: 0, press: 0, told: [0.01, 0.029], cross: 0.36, sure: 0, spinRead: 0.94, governor: 0.9, punch: false, maxTx: 0.82, memory: 0.055, early: 0, late: 0, twist: 0.06, lateToss: false,
+  sim:      { reach: 0.11, quick: 0, stay: 0, press: 0, told: [0.01, 0.029], cross: 0.36, sure: 0, spinRead: 0.94, governor: 0.9, punch: false, maxTx: 0.82, memory: 0.055, early: 0, late: 0, twist: 0.06, lateToss: false,
               track: 0.75, slackY: 0.04, reachY: 0.12, armF: 0.92, armB: 0.4, stepV: 4, giveGround: 0.3, carryV: 3, serveRisk: 1, serveEarly: 0.2 },
 };
 
@@ -40,6 +40,8 @@ const SPOT = { fh: [0.54, 0.5], bh: [-0.15, -0.14], high: [0.5, 0.5] };
 // full: when that takes this part of the speed of your feet or less, none: this part or more
 // Your hand has twice as far to go to a forehand as to a backhand, in the same time. Moved toward the ball it goes faster than the mouse (ASSISTS.quick: by how much), less and less so between these two distances from it, in metres
 const QUICK = [0.06, 0.2];
+// In the last moments the paddle is drawn back for the swing, out to the side, and is not where it will hit. Whoever still goes by it would pull their hand off the ball: once it is on the ball, moving it away again counts that much less (ASSISTS.stay). In seconds before the hit
+const STAY = 0.27;
 const NEARER = { by: 0.1, full: 0.25, none: 0.45 };
 // Your body is never where the table is. Beside it there is room: past BESIDE from the middle you can stand as far forward as the ball asks
 export const BESIDE = 1;
@@ -227,7 +229,7 @@ export class Player {
   arm_(dt, dmx) {
     const h = this.hand, A = this.assist, rest = REST * h, idle = this.planT < 0;
     // on its way to a forehand your hand goes further than the mouse, as long as it is well short of it. It takes a mouse that moves toward the ball, and near the ball it is one to one again
-    if (!idle && this.fh && this.decided && this.strike.valid) { const gap = this.strike.x - this.x - this.goes; if (gap * dmx > 0) dmx *= 1 + A.quick * clamp((Math.abs(gap) - QUICK[0]) / (QUICK[1] - QUICK[0]), 0, 1); }
+    if (!idle && this.fh && this.decided && this.strike.valid) { const gap = this.strike.x - this.x - this.goes; if (gap * dmx > 0) dmx *= 1 + A.quick * clamp((Math.abs(gap) - QUICK[0]) / (QUICK[1] - QUICK[0]), 0, 1); else if (this.strike.t - this.now < STAY && Math.abs(gap) < this.reach(-gap)) dmx *= 1 - A.stay; }
     if (idle && this.settled * dmx > 0) { const past = Math.max(0, (this.arm + dmx - rest) * Math.sign(dmx)), eat = Math.min(Math.abs(dmx), past, Math.abs(this.settled)) * Math.sign(dmx); this.settled -= eat; dmx -= eat; }
     this.arm += dmx;
     if (idle && this.anim.t > 0.3) { const g = (rest - this.arm) * (1 - Math.exp(-dt / 0.11)); this.arm += g; this.settled += g; }
