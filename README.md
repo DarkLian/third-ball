@@ -135,6 +135,7 @@ node build.mjs https://darklian.github.io/third-ball/
 | Heavy spin, and one sound for each hit | `node test/heavy.mjs` |
 | A harder push is never a much weaker ball, and the word on each hit | `node test/harder.mjs` |
 | Every stroke of the game can be played, and W and S as part of it | `node test/strokes.mjs` |
+| The banana flick, as it is seen and as it is hit | `node test/banana.mjs` |
 | The spin is that of the swing you see | `node test/seenspin.mjs` |
 | The balls you can choose, and your swing in slow motion | `node test/feeds.mjs` |
 | Sounds, also as wav files | `node test/sound.test.mjs <folder>` |

@@ -137,6 +137,7 @@ node build.mjs https://darklian.github.io/third-ball/
 | 強烈旋轉，以及每次擊球只有一個聲音 | `node test/heavy.mjs` |
 | 推得更用力，球不會明顯變弱；擊球後的提示正確 | `node test/harder.mjs` |
 | 各種打法都打得出來，以及擊球時的 W 和 S | `node test/strokes.mjs` |
+| 霸王擰的動作和球質 | `node test/banana.mjs` |
 | 旋轉和你看到的揮拍一致 | `node test/seenspin.mjs` |
 | 可以選的來球，以及慢動作揮拍 | `node test/feeds.mjs` |
 | 聲音，也能輸出成 wav 檔 | `node test/sound.test.mjs <資料夾>` |

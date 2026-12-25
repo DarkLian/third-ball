@@ -63,6 +63,7 @@ function endOn(s, e, eye) { const a = dir.subVectors(e, s).normalize(), l = Math
 function outside(s, cam) { dir.copy(s).applyMatrix4(cam.matrixWorldInverse); if (dir.z > -0.03) return 1; const t = Math.tan(cam.fov * Math.PI / 360) * -dir.z, r = 0.07; return Math.max(0, Math.min(1, Math.max((Math.abs(dir.x) - r) / (t * cam.aspect), (Math.abs(dir.y) - r) / t) * 5 - 5.1)); }
 function clearOf(s, e, eye) { let n = 9; for (let i = 0; i <= 8; i++) n = Math.min(n, dir.copy(s).lerp(e, i / 8).distanceTo(eye)); return Math.max(0, Math.min(1, (n - 0.105) / 0.06)); }
 function along(m, a, b) { dir.subVectors(b, a); const l = dir.length() || 1e-4; m.position.copy(a); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(UP, dir.multiplyScalar(1 / l)); }
+const BANANA = [0.03, -0.02, -0.4];      // where the elbow is then, from the shoulder: out, up, and forward toward the net, in metres
 /**
  * Your own arm, from the shoulder of your body to the racket. The hand is fixed to the racket. The forearm swings round the elbow with
  * the blade and the wrist adds the rest, as far as a wrist comfortably bends. Reaching out opens the elbow, a ball close to you folds it.
@@ -99,7 +100,9 @@ export class OwnArm {
     // people hold their arms apart: the elbow is out on your racket side, never in front of the stomach, and the forearm comes in from there. Paddle and hand follow
     // the forearm, not the other way round
     const free = 1 - (racket.userData.elbowW || 0); if (body.beside && free > 0) {
-      body.beside(ELB, W, p); const k = p.fh ? 1 : 0.35, C = body.centre; POLE.set(C.x + ELB.x * ELBOW_OUT, Math.min(W.y + 0.06, Math.max(0.74, W.y - 0.22)), Math.max(C.z + ELB.z * ELBOW_OUT - ELBOW_FRONT, W.z + 0.05)).sub(W).normalize(); E.lerp(POLE, k).normalize(); this.want.copy(E);
+      body.beside(ELB, W, p); const k = p.fh ? 1 : 0.35, C = body.centre; POLE.set(C.x + ELB.x * ELBOW_OUT, Math.min(W.y + 0.06, Math.max(0.74, W.y - 0.22)), Math.max(C.z + ELB.z * ELBOW_OUT - ELBOW_FRONT, W.z + 0.05)).sub(W).normalize(); E.lerp(POLE, k).normalize();
+      // a banana flick turns round an elbow that is up in front of the shoulder and stays there
+      const up = racket.userData.banana || 0; if (up > 0.01) { POLE.set(S.x + BANANA[0] * h, Math.max(1.02, S.y + BANANA[1]), S.z + BANANA[2]).sub(W).normalize(); E.lerp(POLE, free * (up + (racket.userData.curl || 0) * 2) / 3).normalize(); } this.want.copy(E);
     } else this.want.set(0, 0, 0);
     // a high ball is hit with forearm and blade lying flat at the height of the shoulder: the elbow goes where that is natural
     const high = racket.userData.high || 0; if (high > 0.02) {
@@ -114,11 +117,11 @@ export class OwnArm {
     if (this.want.lengthSq() > 0.5) {      // how far paddle and forearm are apart: what is left for the next moment to follow
       POLE.copy(this.want).negate(); TW.copy(BQ).invert(); ELB.copy(POLE).applyQuaternion(TW); const flat = Math.hypot(ELB.x, ELB.y), off = this.spin + Math.atan2(-ELB.x, ELB.y), turn = Math.atan2(Math.sin(off), Math.cos(off)), f = 1 - Math.exp(-dt * 30), quick = 8 * dt;
       // measured from where the stroke alone would point the paddle, so when that swings round the hand does not have to run after it
-      { const to = Math.max(-1.6, Math.min(1.6, turn - Math.max(-COCK, Math.min(COCK, turn)))), k = Math.max(0, Math.min(1, (flat - 0.2) / 0.35)) * (1 - Math.exp(-dt * 35)), most = 14 * dt; this.spin += Math.max(-most, Math.min(most, (to - this.spin) * k)); } this.tilt.slerp(TW.identity(), 1 - Math.exp(-dt * 5)); dir.set(0, 1, 0).applyQuaternion(BQ); const n = AXW.set(0, 0, 1).applyQuaternion(BQ), out = Math.asin(Math.max(-1, Math.min(1, POLE.dot(n)))), most_ = 0.35;
+      { const cock = COCK + 0.8 * (racket.userData.curl || 0), to = Math.max(-1.6, Math.min(1.6, turn - Math.max(-cock, Math.min(cock, turn)))), k = Math.max(0, Math.min(1, (flat - 0.2) / 0.35)) * (1 - Math.exp(-dt * 35)), most = 14 * dt; this.spin += Math.max(-most, Math.min(most, (to - this.spin) * k)); } this.tilt.slerp(TW.identity(), 1 - Math.exp(-dt * 5)); dir.set(0, 1, 0).applyQuaternion(BQ); const n = AXW.set(0, 0, 1).applyQuaternion(BQ), out = Math.asin(Math.max(-1, Math.min(1, POLE.dot(n)))), most_ = 0.35;
       if (Math.abs(out) > most_) { ELB.crossVectors(n, POLE); if (ELB.lengthSq() > 1e-4) { const a = (Math.abs(out) - most_) * Math.sign(out); this.tilt.premultiply(TW.setFromAxisAngle(ELB.normalize(), -Math.max(-quick, Math.min(quick, a * f)))); } } dir.set(0, -1, 0).applyQuaternion(HQ);
     } else { this.spin *= Math.exp(-dt * 12); this.tilt.slerp(TW.identity(), 1 - Math.exp(-dt * 12)); }
     // never further from the handle than a wrist bends
-    E.copy(this.back); const a = dir.angleTo(E), most = 0.9 + (this.serving ? 0.45 * own : 0); if (a > most) { E.lerp(dir, (a - most) / a * (1 - own)).normalize(); this.back.copy(E); }
+    E.copy(this.back); const a = dir.angleTo(E), most = 0.9 + (this.serving ? 0.45 * own : 0) + 0.3 * (racket.userData.curl || 0); if (a > most) { E.lerp(dir, (a - most) / a * (1 - own)).normalize(); this.back.copy(E); }
     E.multiplyScalar(FORE).add(W);
     if (body.eye) { pole.subVectors(E, body.eye); const near = pole.length(); if (near < 0.16) E.addScaledVector(pole.setY(Math.min(pole.y, -0.05)).normalize(), 0.16 - near); }      // never right in front of your eyes
     // arms are held apart: whatever the paddle does, the elbow stays out on its own side of the belly

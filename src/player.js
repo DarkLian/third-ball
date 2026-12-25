@@ -82,8 +82,9 @@ const BLOCK = 20;                  // steps of 4 ms: this long before a high bal
 const TOUCH = { off: 0.055, centre: 0.03, early: 0.1 };
 const HARD = 9;                      // m/s: a swing at least this hard that does not get the ball over was too hard, not too soft
 // W and S as part of the stroke. press: how far up the arm goes, in radians, for each button, with an easy ball and with full backspin, how deep it goes, and how much of the caution over the table is left. wild: how many times worse a hit off the middle is.
+// banana: a banana flick, on the backhand over the table and brushed outward. Elbow, forearm and wrist all go into it: how much of the full power it has there, how much its spin counts, and how much of the room for a hit off the middle is left
 // short: the same for a soft one.
-const MEANT = { press: { top: [0.42, 0.72], flat: [0.1, 0.3], back: [-0.2, -0.1], spin: { top: 0.15, flat: 0, back: -0.5 }, deep: 1.2, near: 0.4, S: 7.5, wild: 2 }, short: { top: [0.6, 0.8, 1], flat: [-0.4, 0, 0.5, 0.9], back: [-0.6, -0.2, 0.3, 0.8], deep: [0.3, 0.62], loop: [0.45, 0.72], S: [2.4, 5], from: 2.1 } };
+const MEANT = { press: { top: [0.42, 0.72], flat: [0.1, 0.3], back: [-0.2, -0.1], spin: { top: 0.15, flat: 0, back: -0.5 }, deep: 1.2, near: 0.4, S: 7.5, wild: 2, banana: { power: 1.08, spin: 0.55, sure: 0.7 } }, short: { top: [0.6, 0.8, 1], flat: [-0.4, 0, 0.5, 0.9], back: [-0.6, -0.2, 0.3, 0.8], deep: [0.3, 0.62], loop: [0.45, 0.72], S: [2.4, 5], from: 2.1 } };
 const SHORT = { top: 0.45, flat: 0.5, back: 0.25 };      // how much less you can swing at a ball right over the table
 const REACH_FROM = 0.34;            // seconds before the hit: a ball a little beside your paddle, which still counts, your arm reaches for from here on, so that you see it go
 const SMASH = 0.055;                 // seconds from the start of your push to the hit on a high ball
@@ -527,7 +528,7 @@ export class Player {
     }
     H.meant = 0;
     if (this.meant && !this.hi && (this.meant > 0 || ball.z < MEANT.short.from)) {
-      const slack = Math.abs(steady) * (this.s.assist === 'casual' ? 0.4 : 1) * (this.meant > 0 ? MEANT.press.wild : 1), sure = this.meant > 0 ? A.press : A.sure;
+      const slack = Math.abs(steady) * (this.s.assist === 'casual' ? 0.4 : 1) * (this.meant > 0 ? MEANT.press.wild : 1), sure = this.meant > 0 ? A.press * lerp(1, MEANT.press.banana.sure, this.banana(kind, side) * near) : A.sure;
       const met = Math.abs(off) < sure; if (met) { w.x = ball.wx; w.y = ball.wy; w.z = ball.wz; }      // near the middle of the blade the wrist gets it right
       if (this.mean(ball, kind, u, near, side, goal * (met ? 0.97 : 1), sh, met ? slack : 0) && !(met && lands(ball, -1, sh, sh.ph, slack))) { H.meant = this.meant; H.asked = 'ok'; H.twist = -A.twist * Math.sign(off) * Math.min(2, (steady / 0.08) ** 2); H.slack = slack; return; }
       w.x = ball.wx * A.spinRead; w.y = ball.wy * A.spinRead; w.z = ball.wz * A.spinRead;
@@ -566,12 +567,14 @@ export class Player {
     for (const i of ['fwd', 'back']) { if (k[i] && !this.down[i]) this.role[i] = coming; else if (!k[i]) this.role[i] = false; this.down[i] = k[i]; }
     this.meant = (this.role.fwd ? 1 : 0) - (this.role.back ? 1 : 0);
   }
+  /** A backhand brushed up and outward: 1 if the stroke is one. Over the table that is a banana flick. */
+  banana(kind, side) { return kind === 'top' && !this.fh && side * this.hand > 0.6 ? 1 : 0; }
   /** The stroke with W or S in it: pressed forward, or taken short. False if this ball cannot be played like that, and then it is an ordinary stroke. */
   mean(ball, kind, u, near, side, goal, sh, off) {
     const w = this.w, under = clamp(-ball.wx / 200, 0, 1), sm = S_MAX[kind] * this.gift.power;
     if (this.meant > 0) {
-      const M = MEANT.press, up = lerp(M[kind][0], M[kind][1], under), S = kind === 'back' ? lerp(3.2, M.S, u) : 1.3 + (sm * (1 - near * SHORT[kind] * M.near) - 1.3) * u;
-      return solvePress(ball, w, -1, S, kind === 'back' ? [up, up + 0.25, up - 0.25] : [up, up - 0.14, up + 0.14], side * lerp(1, 0.5, near), goal, M.deep, M.spin[kind] + (kind === 'top' ? 0.3 * near : 0), sh, off);
+      const M = MEANT.press, up = lerp(M[kind][0], M[kind][1], under), n = this.banana(kind, side) * near, S = kind === 'back' ? lerp(3.2, M.S, u) : 1.3 + (sm * lerp(1 - near * SHORT[kind] * M.near, M.banana.power, n) - 1.3) * u;
+      return solvePress(ball, w, -1, S, kind === 'back' ? [up, up + 0.25, up - 0.25] : n > 0.3 ? [up - 0.05, up + 0.05, up + 0.12, up + 0.19] : [up, up - 0.14, up + 0.14], side * lerp(1, 0.5, near), goal, M.deep, M.spin[kind] + (kind === 'top' ? lerp(0.3, M.banana.spin, n) * near : 0), sh, off);
     }
     const M = MEANT.short, loop = kind === 'top', [a, b] = loop ? M.loop : M.deep, S = loop ? 1.3 + (sm * (1 - near * SHORT.top) * 0.75 - 1.3) * u : lerp(M.S[0], M.S[1], u);
     return solveShort(ball, w, -1, S, M[kind], side, goal, lerp(a, b, u), loop ? 1.2 : kind === 'back' ? -1 : 0, sh, off);
