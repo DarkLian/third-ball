@@ -4,3 +4,4 @@ node_modules/
 site/
 table-tennis.html
 src/hits.local.js
+!media/*.mp4

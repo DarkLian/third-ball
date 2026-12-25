@@ -2,6 +2,10 @@
 
 **Play it: https://darklian.github.io/third-ball/** (Chrome or Edge on a PC, with a mouse and keyboard)
 
+[![Eight seconds of a match through the player's eyes: around the net, a smashed lob, and a shot behind the back](media/preview.webp)](https://darklian.github.io/third-ball/media/match.mp4)
+
+*Axiom against Axiom, through your own eyes. Click for the whole match with sound (4:24).*
+
 The game is free. If you like it, you can [donate on Ko-fi](https://ko-fi.com/darklian).
 
 `index.html` is that page, one self-contained file. To build it yourself see below: `node build.mjs` makes `table-tennis.html`, which works offline.
