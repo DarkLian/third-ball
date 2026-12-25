@@ -52,7 +52,7 @@ const OPTS = [
   ['range', 'power', 'Swing power', 'Raise it if you have to push too hard to hit fast', 0.4, 2, 0.05, v => v.toFixed(2)],
   ['range', 'speed', 'Game speed', 'Slow the whole game down, to learn or to look closely. Your swing keeps its power', 0.05, 1, 0.05, v => Math.round(v * 100) + '%'],
   ['range', 'eyes', 'Eye height', 'Up to 1.50 is through your own eyes, higher moves back behind you', 1.4, 1.9, 0.02, v => v.toFixed(2) + ' m'],
-  ['check', 'steady', 'Steady view', 'For motion sickness: no bobbing, leaning or tilting, and slower turns. Play stays the same'],
+  ['check', 'steady', 'Steady view', 'For motion sickness: no bobbing or tilting, and your view goes with your swing only a little. Play stays the same'],
   ['check', 'watch', 'Watch the opponent', 'Your view eases a little toward your opponent as they wind up, and back once they hit. Play stays the same'],
   ['check', 'guide', 'Strike guide', 'A ring that closes where and when to hit'],
   ['check', 'tips', 'Text tips', 'Hints during play and advice after a lost point'],

@@ -11,7 +11,8 @@ const C = { x: 0, y: 0, z: 0 }, LEANS = { x: 0, y: 0, z: 0, set(x, y, z) { this.
 // shoulders turn away and then through, in radians. drop: how much lower the racket shoulder is in the back swing, and how much higher after it, shift: weight over the racket-side foot and then over the other, in metres
 const WHOLE = { fh: { down: 0.085, up: 0.03, low: 0.15, coil: 1.2, open: -1.05, drop: [0.07, 0.05], shift: [0.07, -0.06] }, bh: { down: 0.065, up: 0.025, low: 0.13, coil: -0.9, open: 0.72, drop: [0.03, 0.03], shift: [-0.04, 0.04] }, k: 14, KIND: { top: 1, flat: 0.75, back: 0.6 } };
 const LEAD = 0.06;                 // seconds before the hit at which the shoulders have been told to come round. They are heavy, so they need that long
-const REACH = 0.36, LEAN = 0.26;    // from shoulder to elbow, in metres: further than this and the trunk goes with the arm, at most this far
+const REACH = [0.36, 0.46], LEAN = 0.26;    // from shoulder to wrist, in metres: further than this and the trunk goes with the arm, at most this far. Up to the hit, and in the follow-through, when the arm swings on by itself
+const AHEAD = 0.05;               // seconds the trunk is ahead of the hand: it leads the swing and does not run after it
 const STEP = 0.2;                  // metres the body travels on one foot before the other has to come down
 
 /** Which way the arm wants to point, in degrees: 0 straight ahead, 90 out to the forehand side, -90 to the backhand side. */
@@ -73,8 +74,9 @@ export class OwnBody {
     // waiting on the balls of the feet
     this.alive += ((at > 0.5 && !(s.valid && tc < 0.35) && !p.armT ? 1 : 0) - this.alive) * (1 - Math.exp(-dt * 7));
     this.dip = -0.017 * step + 0.014 * this.press + 0.004 * this.alive * Math.sin(this.t * 9.2);
-    // the arm never does it alone: where the elbow goes further from the shoulder than an upper arm is long, the trunk leans after it
-    { const G = this.give; let gx = 0, gy = 0, gz = 0; if (this.hand && rally && ((s.valid && p.decided) || at < 0.5)) { const x = G.x, y = G.y, z = G.z; G.x = G.y = G.z = 0; this.shoulder(LEANS, p, true); G.x = x; G.y = y; G.z = z; const dx = this.hand.x - LEANS.x, dy = this.hand.y - LEANS.y, dz = this.hand.z - LEANS.z, l = Math.hypot(dx, dy, dz) || 1, e = clamp(l - REACH, 0, LEAN) / l; gx = dx * e; gy = clamp(dy * e, -0.12, 0.1); gz = dz * e; }
+    // the arm never does it alone: where the hand goes further from the shoulder than an arm likes to be stretched, the trunk leans after it
+    { const G = this.give; let gx = 0, gy = 0, gz = 0; const to = this.wrist || this.hand; if (to) { const was = this.was ||= { x: to.x, y: to.y, z: to.z, vx: 0, vy: 0, vz: 0 }, k = 1 - Math.exp(-dt * 60); for (const i of ['x', 'y', 'z']) { was['v' + i] += (clamp((to[i] - was[i]) / Math.max(dt, 1e-3), -12, 12) - was['v' + i]) * k; was[i] = to[i]; } }
+      if (to && rally && ((s.valid && p.decided) || at < 0.5)) { const x = G.x, y = G.y, z = G.z; G.x = G.y = G.z = 0; this.shoulder(LEANS, p, true); G.x = x; G.y = y; G.z = z; const V = this.was, dx = to.x + clamp(V.vx * AHEAD, -0.2, 0.2) - LEANS.x, dy = to.y + clamp(V.vy * AHEAD, -0.2, 0.2) - LEANS.y, dz = to.z + clamp(V.vz * AHEAD, -0.2, 0.2) - LEANS.z, l = Math.hypot(dx, dy, dz) || 1, e = clamp(l - REACH[0] - (REACH[1] - REACH[0]) * sm(at / 0.16), 0, LEAN) / l; gx = dx * e; gy = clamp(dy * e, -0.12, 0.03); gz = dz * e; }
       const n = Math.ceil(dt / 0.004), h = dt / n, w = 24; for (let i = 0; i < n; i++) for (const [k, t] of [['x', gx], ['y', gy], ['z', gz]]) { G['v' + k] += (w * w * (t - G[k]) - 2 * w * G['v' + k]) * h; G[k] += G['v' + k] * h; } }
     this.roll += (clamp(-this.a * 0.00016 - this.v * 0.0022, -0.014, 0.014) - this.roll) * (1 - Math.exp(-dt * 10));
   }

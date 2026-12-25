@@ -98,6 +98,7 @@ const MEANT = { press: { top: [0.42, 0.72], flat: [0.1, 0.3], back: [-0.2, -0.1]
 const SHORT = { top: 0.45, flat: 0.5, back: 0.25 };      // how much less you can swing at a ball right over the table
 const REACH_FROM = 0.34;            // seconds before the hit: a ball a little beside your paddle, which still counts, your arm reaches for from here on, so that you see it go
 const SMASH = 0.055;                 // seconds from the start of your push to the hit on a high ball
+const OVERHEAD = 1.58;              // metres: a high ball is hit in front of you at the height of your head. Pushed sooner, the racket waits until it has come down to there, and does not go up after it
 const HIGH_AIM = 0.6;                // how much of the angle you swing at under a high ball is the way the ball goes
 const CROSS = 0.2;                   // radians: a serve pushed this far to the side against Q or E goes the way of the push
 const LATE = 0.24;                   // seconds before the hit: a sweep that starts later than this is the stroke, there is no time left to draw back first
@@ -406,8 +407,8 @@ export class Player {
     const w = legalWindow(tr, 1, this.bounced, this.win), now = Math.ceil((time - tr.t0) / TR_DT), end = Math.min(w.i1 - 3, tr.n - 1); this.hi = true;
     if (this.lost) { this.due = 0; return; } if (this.spent && this.push < 0.3) this.spent = false;      // you missed it: another push while it is still there is another chance
     if (!this.due && !this.spent && (this.vf > 0.7 || (this.push > 0.7 && Math.abs(s.x - this.x) < this.assist.reach * 1.2)) && this.pf > 0.9) {
-      let i = Math.max(now + Math.round(SMASH / TR_DT), w.i0 + 8); const most = now + Math.round(0.21 / TR_DT); while (i <= most && i < end && (tr.y[i] > 1.88 || tr.z[i] < 0.03)) i++;
-      if (i <= most && i <= end && tr.y[i] > 0.86 && tr.y[i] <= 1.88 && tr.z[i] >= 0 && tr.z[i] > this.home - 1.1) { this.due = tr.t0 + i * TR_DT; this.dueI = i; this.passive = false; }
+      let i = Math.max(now + Math.round(SMASH / TR_DT), w.i0 + 8); const most = now + Math.round(0.3 / TR_DT); while (i <= most && i < end && (tr.y[i] > OVERHEAD || tr.z[i] < 0.03)) i++;
+      if (i <= most && i <= end && tr.y[i] > 0.86 && tr.y[i] <= OVERHEAD && tr.z[i] >= 0 && tr.z[i] > this.home - 1.1) { this.due = tr.t0 + i * TR_DT; this.dueI = i; this.passive = false; }
     }
     let i = s.i;
     if (this.due) { i = this.dueI; this.pf = Math.max(this.pf, this.smash = Math.max(this.smash, this.push)); }

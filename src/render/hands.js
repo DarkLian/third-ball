@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ownHand, wristAt, PINCH, WRIST_R } from './skin.js';
-import { swivel } from './ownserve.js';
+import { swivel, chestOf } from './ownserve.js';
 
 const UP = new THREE.Vector3(0, 1, 0), v = (x, y, z) => new THREE.Vector3(x, y, z);
 /** Rounded bone between two points. */
@@ -41,7 +41,7 @@ export function openHand(mat) {
 const FOREARM = [[WRIST_R, 0], [0.0198, 0.1], [0.0225, 0.26], [0.0295, 0.5], [0.036, 0.75], [0.037, 0.9], [0.034, 1]];      // from the wrist to the elbow
 const WRIST_MOST = 1.15;            // how far, in radians, a wrist bends with the weight of the paddle on a serve
 const SWAY = 0.9;                  // how far, in radians, the elbow can swing out of the line from hand to shoulder
-const FORE = 0.27, UPPER = 0.29, S = v(), E = v(), W = v(), dir = v(), pole = v(), SMASH = v(), UPRIGHT = v(), ELB = v(), AX = v(0, 0, 1), AXW = v(), POLE = v(), COCK = 0.3, HQ = new THREE.Quaternion(), BQ = new THREE.Quaternion(), TW = new THREE.Quaternion();      // UPRIGHT: drawn back for a smash, the forearm stands up from an elbow beside you, out of your view of the ball
+const FORE = 0.27, UPPER = 0.29, S = v(), E = v(), W = v(), dir = v(), pole = v(), SMASH = v(), UPRIGHT = v(), ELB = v(), AX = v(0, 0, 1), AXW = v(), POLE = v(), COCK = 0.3, OTHER = v(), HIP = v(), HQ = new THREE.Quaternion(), BQ = new THREE.Quaternion(), TW = new THREE.Quaternion();      // UPRIGHT: drawn back for a smash, the forearm stands up from an elbow beside you, out of your view of the ball
 const ELBOW_OUT = 0.29, ELBOW_FRONT = 0.12;      // where the elbow is held: metres right of the middle of your body, and in front of it
 const WHOLE = [[0.034, 0], [0.038, 0.2], [0.044, 0.45], [0.047, 0.75], [0.046, 0.97]], SHIRT = 0x232a33, SLEEVE = [[0.0475, 0.5], [0.0545, 0.503], [0.0585, 0.62], [0.063, 0.82], [0.062, 0.95], [0.047, 1.05], [0.0001, 1.1]];      // the sleeve ends half-way down the upper arm
 /** A limb turned on a lathe, one unit long. alpha: how solid it is along its length. */
@@ -54,7 +54,7 @@ function limb(radii, colour, alpha) {
 /** Fades a part of an arm in or out. What is faded must not cover what is behind it either. It goes at once and comes back slowly. */
 function fade(m, was, to, dt) { const k = was + (to - was) * (1 - Math.exp(-dt * (to < was ? 70 : 14))); m.material.opacity = k; m.visible = k > 0.03; m.material.depthWrite = k > 0.7; return k; }
 /** Your shoulders are beside your eyes and out of sight, wherever the rest of you is. If the end of an upper arm would show in the picture, it goes on out of it: S moves toward where that shoulder is for you, at most this much longer than an arm. */
-const LONGER = 1.55, REAL = [0.2, -0.27, 0.06];
+const LONGER = 1.15, REAL = [0.2, -0.27, 0.06];
 function outOfSight(o, S, E, cam, h, side) { const k = 1 - outside(S, cam); o.copy(S); if (k <= 0) return o; dir.set(REAL[0] * h * side, REAL[1], REAL[2]).applyQuaternion(cam.quaternion).add(cam.position).sub(E); const l = dir.length() || 1; dir.multiplyScalar(Math.min(l, UPPER * LONGER) / l).add(E); return o.lerp(dir, k); }
 /** An upper arm that points straight at your eyes is only a round end: endOn is 0 then, 1 when you see it from the side.
  *  And one right beside your eyes is only a blur across the picture: 0 there, 1 once it is a forearm's length away. */
@@ -72,10 +72,10 @@ export class OwnArm {
   constructor(scene, racket) {
     const skin = 0xd39a72; this.hand = ownHand('grip', skin); this.loose = ownHand('loose', skin); this.loose.visible = false; this.grip = 0; this.on = true; this.want = v(); this.spin = 0; this.tilt = new THREE.Quaternion(); racket.add(this.hand, this.loose);
     this.fore = limb(FOREARM, skin);
-    this.joint = new THREE.Mesh(new THREE.SphereGeometry(0.0362, 22, 16), new THREE.MeshLambertMaterial({ color: skin, emissive: 0x24120a })); this.joint.castShadow = true;
+    this.joint = new THREE.Mesh(new THREE.SphereGeometry(0.0374, 22, 16), new THREE.MeshLambertMaterial({ color: skin, emissive: 0x24120a })); this.joint.castShadow = true;
     // one whole arm, as a head camera on a player shows it: it comes from the shoulder, in the sleeve of a shirt, and never ends at the elbow
     this.upper = limb(WHOLE, skin, y => (0.92 - y) / 0.42); this.sleeve = limb(SLEEVE, SHIRT); this.upper.castShadow = this.sleeve.castShadow = false; this.parts = [this.fore, this.joint, this.upper, this.sleeve]; scene.add(...this.parts); for (const m of this.parts) m.material.transparent = true; this.clear = 1;
-    this.sideK = 1; this.back = v(); this.went = v(); this.quick = 60; this.wide = 1; this.cloth = 1; this.seenAt = v(); this.hinge = v(); this.elbow = E; this.wrist = W; this.top = S; this.side = 1;
+    this.sideK = 1; this.back = v(); this.went = v(); this.quick = 60; this.wide = 1; this.cloth = 1; this.seenAt = v(); this.hinge = v(); this.out = v(); this.lies = v(); this.elbow = E; this.wrist = W; this.top = S; this.side = 1;
   }
   setVisible(on) { this.on = on; this.hand.visible = on && !this.serving; this.loose.visible = on && !!this.serving; for (const m of this.parts) m.visible = on; }
   /** Places the arm for the racket as it is now. */
@@ -107,7 +107,7 @@ export class OwnArm {
     // a high ball is hit with forearm and blade lying flat at the height of the shoulder: the elbow goes where that is natural
     const high = racket.userData.high || 0; if (high > 0.02) {
       TOP.copy(S);
-      S.y += Math.max(0.1, Math.min(0.42, W.y + 0.07 - S.y)) * high; S.z -= 0.05 * high; { const f = (this.sideK += ((p.fh ? 1 : 0) - this.sideK) * (1 - Math.exp(-dt * 9))), gap = (W.x - S.x) * h; S.x -= h * high * (f * Math.max(0, 0.34 - gap) - (1 - f) * Math.max(0, 0.2 + gap)); } const D = Math.min(pole.subVectors(W, S).length(), FORE + UPPER - 0.005), al = (UPPER * UPPER - FORE * FORE + D * D) / (2 * D); pole.normalize(); S.copy(W).addScaledVector(pole, -D);
+      S.y += Math.max(0.1, Math.min(0.42, W.y + 0.07 - S.y)) * high; S.z -= 0.05 * high; { const f = (this.sideK += ((p.fh ? 1 : 0) - this.sideK) * (1 - Math.exp(-dt * 9))), gap = (W.x - S.x) * h, still = Math.max(0, Math.min(1, (W.y - 1.1) / 0.25)); S.x -= h * high * still * (f * Math.max(0, 0.34 - gap) - (1 - f) * Math.max(0, 0.2 + gap)); } const D = Math.min(pole.subVectors(W, S).length(), FORE + UPPER - 0.005), al = (UPPER * UPPER - FORE * FORE + D * D) / (2 * D); pole.normalize(); S.copy(W).addScaledVector(pole, -D);
       swivel(dir, S, W, pole, al, Math.sqrt(Math.max(0, UPPER * UPPER - al * al)), racket.quaternion, h, SMASH.set((0.92 - 1.87 * this.sideK) * h, 0, 0.3).lerp(UPRIGHT.set(-0.12 * h, -0.95, 0.2), (racket.userData.drawn || 0) * this.sideK), this.hinge, false, 0, 1600 * (1 - (racket.userData.drawn || 0)));
       if (this.hinge.lengthSq() < 0.5) this.hinge.copy(dir); else { this.hinge.addScaledVector(pole, -this.hinge.dot(pole)).lerp(dir, 1 - Math.exp(-dt * 45)); this.hinge.addScaledVector(pole, -this.hinge.dot(pole)).normalize(); }
       ELB.copy(S).addScaledVector(pole, al).addScaledVector(this.hinge, Math.sqrt(Math.max(0, UPPER * UPPER - al * al))).sub(W).normalize(); E.lerp(ELB, high).normalize(); dir.set(0, -1, 0).applyQuaternion(HQ); { const k = high * high * (3 - 2 * high); S.lerpVectors(TOP, S, k); }      // and the shoulder with it, bit by bit
@@ -115,7 +115,7 @@ export class OwnArm {
     const own = racket.userData.elbowW || 0; if (own > 0) E.lerp(racket.userData.elbow, own).normalize();      // a serve says itself where the elbow goes
     if (this.back.lengthSq() < 0.5 || this.back.dot(E) < -0.2) this.back.copy(E); else this.back.lerp(E, 1 - Math.exp(-dt * (26 + 44 * own))).normalize();
     if (this.want.lengthSq() > 0.5) {      // how far paddle and forearm are apart: what is left for the next moment to follow
-      POLE.copy(this.want).negate(); TW.copy(BQ).invert(); ELB.copy(POLE).applyQuaternion(TW); const flat = Math.hypot(ELB.x, ELB.y), off = this.spin + Math.atan2(-ELB.x, ELB.y), turn = Math.atan2(Math.sin(off), Math.cos(off)), f = 1 - Math.exp(-dt * 30), quick = 8 * dt;
+      if (this.lies.lengthSq() > 0.5) this.want.copy(this.lies); POLE.copy(this.want).negate(); TW.copy(BQ).invert(); ELB.copy(POLE).applyQuaternion(TW); const flat = Math.hypot(ELB.x, ELB.y), off = this.spin + Math.atan2(-ELB.x, ELB.y), turn = Math.atan2(Math.sin(off), Math.cos(off)), f = 1 - Math.exp(-dt * 30), quick = 8 * dt;
       // measured from where the stroke alone would point the paddle, so when that swings round the hand does not have to run after it
       { const cock = COCK + 0.8 * (racket.userData.curl || 0), to = Math.max(-1.6, Math.min(1.6, turn - Math.max(-cock, Math.min(cock, turn)))), k = Math.max(0, Math.min(1, (flat - 0.2) / 0.35)) * (1 - Math.exp(-dt * 35)), most = 14 * dt; this.spin += Math.max(-most, Math.min(most, (to - this.spin) * k)); } this.tilt.slerp(TW.identity(), 1 - Math.exp(-dt * 5)); dir.set(0, 1, 0).applyQuaternion(BQ); const n = AXW.set(0, 0, 1).applyQuaternion(BQ), out = Math.asin(Math.max(-1, Math.min(1, POLE.dot(n)))), most_ = 0.35;
       if (Math.abs(out) > most_) { ELB.crossVectors(n, POLE); if (ELB.lengthSq() > 1e-4) { const a = (Math.abs(out) - most_) * Math.sign(out); this.tilt.premultiply(TW.setFromAxisAngle(ELB.normalize(), -Math.max(-quick, Math.min(quick, a * f)))); } } dir.set(0, -1, 0).applyQuaternion(HQ);
@@ -128,6 +128,14 @@ export class OwnArm {
     if (own < 1 && body.beside) for (let i = 0; i < 3; i++) { const b = body.beside(ELB, E, p), more = (0.085 - b) * (1 - own); if (more <= 0) break; E.addScaledVector(ELB, more * 1.15).sub(W).normalize().multiplyScalar(FORE).add(W); }
     // reaching over the table, the elbow stays above it
     if (own < 1) for (let i = 0; i < 3; i++) { const over = Math.max(0, Math.min(1, (1.45 - E.z) / 0.1)) * Math.max(0, Math.min(1, (0.84 - Math.abs(E.x)) / 0.1)) * (1 - own), low = 0.84 - E.y; if (low <= 0 || over <= 0) break; E.y += low * over; E.sub(W).normalize().multiplyScalar(FORE).add(W); }
+    // the shoulder is where the body has it and the hand is on the paddle, so the elbow can only go round the line between them. There it takes the place a real arm would give it, near where it was wanted
+    // A banana flick has its own elbow, and a serve its own arm, until you are ready again after it
+    body.wrist = own < 0.5 ? W : null; const by = (1 - own) * (p.last.serve && p.anim ? Math.max(0, Math.min(1, (p.anim.t - 0.45) / 0.25)) : 1) * (1 - Math.min(1, (racket.userData.banana || 0) * 1.3)); if (by > 0 && body.other) {
+      TOP.copy(S); pole.subVectors(W, TOP); const l = pole.length() || 1, D = Math.max(0.2, Math.min(FORE + UPPER - 0.012, l)), al = (UPPER * UPPER - FORE * FORE + D * D) / (2 * D), ht = Math.sqrt(Math.max(0, UPPER * UPPER - al * al)); pole.multiplyScalar(1 / l); TOP.addScaledVector(pole, l - D);
+      body.other(OTHER, p); HIP.copy(TOP).add(OTHER).multiplyScalar(0.5); HIP.y -= 0.42; HIP.z += 0.17; chestOf(TOP, OTHER, HIP, h); ELB.subVectors(E, W).normalize();
+      swivel(dir, TOP, W, pole, al, ht, HQ, h, ELB, this.out, false, 0, 0, true); if (this.out.lengthSq() < 0.5) this.out.copy(dir); else { this.out.addScaledVector(pole, -this.out.dot(pole)).lerp(dir, 1 - Math.exp(-dt * 40)); this.out.addScaledVector(pole, -this.out.dot(pole)); if (this.out.lengthSq() < 0.01) this.out.copy(dir); this.out.normalize(); }
+      ELB.copy(TOP).addScaledVector(pole, al).addScaledVector(this.out, ht); if (by < 1) { E.lerp(ELB, by).sub(W).normalize().multiplyScalar(FORE).add(W); S.lerp(TOP, by); } else { E.copy(ELB); S.copy(TOP); } this.lies.subVectors(E, W).normalize();
+    } else { this.out.set(0, 0, 0); this.lies.set(0, 0, 0); }
     // on a serve the arm hangs in the shoulder of the body that makes it, and nothing pulls it out: from there to the hand, with the elbow on the side where the serve has it
     if (own > 0 && racket.userData.shoulder) { TOP.copy(racket.userData.shoulder); pole.subVectors(W, TOP); const D = Math.min(FORE + UPPER - 0.004, Math.max(0.12, pole.length())), al = (UPPER * UPPER - FORE * FORE + D * D) / (2 * D); pole.normalize(); dir.copy(racket.userData.elbowAt).sub(TOP); dir.addScaledVector(pole, -dir.dot(pole)); if (dir.lengthSq() < 1e-6) dir.set(0, -1, 0); dir.normalize();
       ELB.copy(TOP).addScaledVector(pole, al).addScaledVector(dir, Math.sqrt(Math.max(0, UPPER * UPPER - al * al))); E.lerp(ELB, own).sub(W).normalize().multiplyScalar(FORE).add(W); S.lerp(TOP, own); }
@@ -136,7 +144,7 @@ export class OwnArm {
     dir.subVectors(S, E); const u = dir.length() || 1; S.copy(E).addScaledVector(dir, Math.max(0.9, Math.min(1.12, u / UPPER)) * UPPER / u);       // the shoulder gives a little when you reach
     along(this.fore, W, E); this.joint.position.copy(E); this.seen = body.cam ? outOfSight(this.seenAt, S, E, body.cam, h, 1) : S; along(this.upper, E, this.seen); along(this.sleeve, E, this.seen); { const c = body.cam ? clearOf(this.seen, E, body.eye) : 1, o = body.cam ? outside(this.seen, body.cam) : body.afar ? 0 : 1; this.toWide = c * Math.max(o, body.cam ? endOn(this.seen, E, body.eye) : 1); this.toCloth = c * o; }      // a shoulder right beside your eyes is only a blur
     // an arm that sweeps by right in front of your eyes is only a blur to you, and does not hide the ball
-    let near = 9; if (body.eye) for (let i = 1; i <= 4; i++) near = Math.min(near, pole.copy(W).lerp(E, i / 4).distanceTo(body.eye)); const see = Math.max(0.12, Math.min(1, (near - 0.17) / 0.17));
+    let near = 9; if (body.eye) for (let i = 1; i <= 4; i++) near = Math.min(near, pole.copy(W).lerp(E, i / 4).distanceTo(body.eye)); const see = Math.max(0.12, Math.min(1, (near - 0.14) / 0.12));
     this.clear += (see - this.clear) * (1 - Math.exp(-dt * 40)); for (const m of [this.fore, this.joint]) { m.material.opacity = this.clear; m.material.depthWrite = this.clear > 0.35; } if (this.on) { this.wide = fade(this.upper, this.wide, this.toWide * this.clear * this.clear, dt); this.cloth = fade(this.sleeve, this.cloth, this.toCloth * this.clear ** 3, dt); }
   }
   /** How far the wrist is bent: angle between the forearm and the hand, in degrees. */
@@ -155,7 +163,7 @@ function nearest(a, b, c, d, o1, o2) { let best = 9; for (let i = 0; i <= 8; i++
 export class TossHand {
   constructor(scene) {
     const skin = 0xd39a72, mat = new THREE.MeshLambertMaterial({ color: skin, emissive: 0x24120a }); this.hand = ownHand('open', skin); this.fore = limb(FOREARM, skin);
-    this.joint = new THREE.Mesh(new THREE.SphereGeometry(0.0362, 22, 16), mat); this.joint.castShadow = true; this.upper = limb(WHOLE, skin, y => (0.92 - y) / 0.42); this.sleeve = limb(SLEEVE, SHIRT); this.upper.castShadow = this.sleeve.castShadow = false; this.top = S2.clone();
+    this.joint = new THREE.Mesh(new THREE.SphereGeometry(0.0374, 22, 16), mat); this.joint.castShadow = true; this.upper = limb(WHOLE, skin, y => (0.92 - y) / 0.42); this.sleeve = limb(SLEEVE, SHIRT); this.upper.castShadow = this.sleeve.castShadow = false; this.top = S2.clone();
     this.hq = new THREE.Quaternion(); this.ed = v(); this.edv = v(); this.was = false; this.parts = [this.hand, this.fore, this.joint, this.upper, this.sleeve]; scene.add(...this.parts); for (const m of this.parts) m.material.transparent = true; this.k = 0; this.t = 9; this.at = v(); this.side = 1; this.low = 1; this.push = v(); this.pushV = v(); this.away = v(); this.go = v(); this.goV = v(); this.set = false; this.wide = 1; this.cloth = 1; this.show(false);
   }
   show(on) { for (const m of this.parts) m.visible = on; if (!on) this.was = this.set = false; }

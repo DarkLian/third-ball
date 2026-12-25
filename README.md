@@ -139,6 +139,7 @@ node build.mjs https://darklian.github.io/third-ball/
 | The banana flick, as it is seen and as it is hit | `node test/banana.mjs` |
 | Early goes across the table and late down the line, a back swing gives more, and a clean hit never misses | `node test/timing.mjs` |
 | A forehand is as easy to reach as a backhand | `node test/forehand.mjs` |
+| Your arm is shaped like an arm, your view goes with the swing, and a high ball is hit in front of you | `node test/ownarm.mjs` |
 | The spin is that of the swing you see | `node test/seenspin.mjs` |
 | The balls you can choose, and your swing in slow motion | `node test/feeds.mjs` |
 | Sounds, also as wav files | `node test/sound.test.mjs <folder>` |
