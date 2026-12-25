@@ -19,12 +19,13 @@ export const COUNT_M = 0.0013;     // metres per mouse count at sensitivity 1
 export const ASSISTS = {
   // reach: how far off-centre the ball can be and still be hit. spinRead: how much of the incoming spin your wrist
   // early: a swing this many seconds before the ball still has all its power when the ball is there. late: a swing this long after the ball has touched a still paddle still carries it on.
-  // compensates by itself. press: this near the middle of the blade a stroke pressed forward with W is safe. Further out it goes wrong sooner than any other. governor: how much of an over-hit is held back. memory: how long a swing stays "live".
-  casual:   { reach: 0.20, press: 0.03, spinRead: 0.98, governor: 1.0, sure: 9, punch: true, maxTx: 0.62, memory: 0.13, early: 0.3, late: 0.12, twist: 0.0, lateToss: true,
+  // compensates by itself. press: this near the middle of the blade a stroke pressed forward with W is safe. Further out it goes wrong sooner than any other. told: for such a stroke, this near is a clean hit and this far out is off-centre, in the word on the screen.
+  // cross: how far, in metres, hitting well early or late moves the ball to the side. governor: how much of an over-hit is held back. memory: how long a swing stays "live".
+  casual:   { reach: 0.20, press: 0.03, told: [0.025, 0.045], cross: 0.12, spinRead: 0.98, governor: 1.0, sure: 9, punch: true, maxTx: 0.62, memory: 0.13, early: 0.3, late: 0.12, twist: 0.0, lateToss: true,
               track: 1, slackY: 0.22, reachY: 0.2, armF: 1.05, armB: 0.42, stepV: 4.8, giveGround: 0.6, carryV: 4.8, serveRisk: 0, serveEarly: 0.3 },
-  standard: { reach: 0.15, press: 0.03, sure: 0.055, spinRead: 0.98, governor: 0.98, punch: true, maxTx: 0.72, memory: 0.085, early: 0.2, late: 0.08, twist: 0.03, lateToss: true,
+  standard: { reach: 0.15, press: 0.03, told: [0.025, 0.029], cross: 0.24, sure: 0.055, spinRead: 0.98, governor: 0.98, punch: true, maxTx: 0.72, memory: 0.085, early: 0.2, late: 0.08, twist: 0.03, lateToss: true,
               track: 0.92, slackY: 0.065, reachY: 0.15, armF: 1, armB: 0.42, stepV: 4.4, giveGround: 0.48, carryV: 4, serveRisk: 0.6, serveEarly: 0.25 },
-  sim:      { reach: 0.11, press: 0, sure: 0, spinRead: 0.94, governor: 0.9, punch: false, maxTx: 0.82, memory: 0.055, early: 0, late: 0, twist: 0.06, lateToss: false,
+  sim:      { reach: 0.11, press: 0, told: [0.01, 0.029], cross: 0.36, sure: 0, spinRead: 0.94, governor: 0.9, punch: false, maxTx: 0.82, memory: 0.055, early: 0, late: 0, twist: 0.06, lateToss: false,
               track: 0.75, slackY: 0.04, reachY: 0.12, armF: 0.92, armB: 0.4, stepV: 4, giveGround: 0.3, carryV: 3, serveRisk: 1, serveEarly: 0.2 },
 };
 
@@ -78,8 +79,14 @@ const DECIDE = 0.06;                // your serve: a sweep to the side may be th
 const SERVE_AIM = 0.35;              // your serve: how much of the way your view is turned counts for where straight ahead goes
 const CHOP = 0.6, CLEAR = 0.12;      // a cut against a heavy topspin: radians steeper down, and metres higher over the net
 const BLOCK = 20;                  // steps of 4 ms: this long before a high ball is gone the racket goes to it even without a push
-// How well you met the ball, for the word on the screen. off: this far from the middle of the blade, in metres, and it is no longer a clean hit, centre: this near and it is a perfect one. early: your push was at its fastest this many seconds before the hit
-const TOUCH = { off: 0.055, centre: 0.03, early: 0.1 };
+// How well you met the ball, for the word on the screen. off: this far from the middle of the blade, in metres, and it is no longer a clean hit, centre: this near and it is a perfect one. early: your push was at its fastest this many seconds before the hit, late: it had only just begun, as this.timing says
+const TOUCH = { off: 0.055, centre: 0.03, early: 0.1, late: 0.65 };
+// When you hit it is part of where it goes: early, with the ball still out in front, the blade has come round further and the ball goes across the table. Late, it goes down the line.
+// early: your push was at its fastest this many seconds before the hit, from and to. late: it began only this many seconds before it, from and to, as your hand feels it, also in slow motion
+const WHEN = { early: [0.045, 0.12], late: [0.045, 0.012], on: 0.35 };
+// A back swing: draw the mouse back and then push, and the swing is longer and faster. Nothing asks for it: without one you have all the power you always had.
+// full: metres drawn back for the most of it, most: how much faster the paddle then is, keep: seconds it stays with you if you do not push
+const LOAD = { full: 0.09, most: 0.12, keep: 0.4, slow: 0.3 };
 const HARD = 9;                      // m/s: a swing at least this hard that does not get the ball over was too hard, not too soft
 // W and S as part of the stroke. press: how far up the arm goes, in radians, for each button, with an easy ball and with full backspin, how deep it goes, and how much of the caution over the table is left. wild: how many times worse a hit off the middle is.
 // banana: a banana flick, on the backhand over the table and brushed outward. Elbow, forearm and wrist all go into it: how much of the full power it has there, how much its spin counts, and how much of the room for a hit off the middle is left
@@ -106,7 +113,7 @@ export class Player {
     this.spinBtn = 0;              // 0 none, 1 topspin, 2 backspin (latest pressed wins)
     this.hits = 0; this.timeScale = 1; this.paceSeen = 9; this.waitX = 0.15; this.waitZ = 1.75; this.told = false; this.serveX = 0.25 * (settings.leftHanded ? -1 : 1); this.serveBack = 0; this.usual = 2.4;       // usual: how hard you have been swinging lately
     // the stroke that is about to be played, worked out just before the hit, so the racket you see is the one that hits the ball
-    this.pre = { on: false, serve: false, at: 0, m: 0, key: 0, nx: 0, ny: 0, nz: -1, vx: 0, vy: 0, vz: 0 }; this.preShot = makeShot(); this.pb = makeBall();
+    this.pre = { on: false, serve: false, at: 0, m: 0, key: 0, load: 0, nx: 0, ny: 0, nz: -1, vx: 0, vy: 0, vz: 0 }; this.preShot = makeShot(); this.pb = makeBall();
     this.serveAt = { x: 0, f: 0, off: 0, ok: true }; this.missed = null; this.laidBy = 0; this.handX = this.handF = 0; this.serveWait = 0.1;              // seconds from your push to the hit, on your last serve
     this.role = { fwd: false, back: false }; this.down = { fwd: 0, back: 0 };
     this.meant = 0;                // W and S as part of this stroke: 1 pressed forward, -1 taken short
@@ -133,7 +140,7 @@ export class Player {
     this.home = 1.75; this.off = 0; this.z = 1.75; this.pz = 1.75;
     this.y = 0.95; this.ay = 0.95; this.bx = 0; this.bv = 0; this.fh = true; this.decided = false; this.serveFh = true; this.half = 0; this.stand = 0; this.tossX = null; this.held = null; this.armT = 0;
     this.vx = 0; this.vf = 0; this.mf = 0; this.dx = 0; this.df = 0; this.push = 0; this.lifting = false; this.cross = 0; this.lay = 0; this.layF = 0; this.laidBy = 0; this.handX = this.handF = 0; this.missed = null; this.look = 0; this.lookC = 1; this.lookS = 0; this.fallIn = 9; this.move = null; this.swing = null; this.maybe = false; this.strokes = 0; this.hi = false; this.passive = false; this.due = 0; this.dueI = 0; this.smash = 0; this.spent = false; this.lost = false;
-    this.pf = 0; this.pfT = -9; this.peak = 0; this.peakT = -9; this.sweep = 0; this.serveF = 0; this.hiK = 0; this.homeV = 0; this.walkV = 0; this.walkZ = 0; this.wzV = 0; this.turnK = 1; this.turnT = 0; this.turnX = 0; this.stepHold = 0; this.planT = -1; this.strike.valid = false; this.pace = 0;
+    this.pf = 0; this.pfT = -9; this.peak = 0; this.peakT = -9; this.pushOn = -9; this.pushing = this.tardy = false; this.load = 0; this.sweep = 0; this.serveF = 0; this.hiK = 0; this.homeV = 0; this.walkV = 0; this.walkZ = 0; this.wzV = 0; this.turnK = 1; this.turnT = 0; this.turnX = 0; this.stepHold = 0; this.planT = -1; this.strike.valid = false; this.pace = 0;
   }
   /** Time of the last step, for whoever draws you. */
   after = null; now = 0; nearer = 0; calm = 1; settle = 0.09; serving = false; shortK = 0; shortV = 0;
@@ -254,6 +261,9 @@ export class Player {
     const T = !serving && this.fh && this.decided && this.strike.valid ? clamp(this.look * h, 0, 1.3) : 0, fold = T > 0.1 ? this.swungIn(T) : 0, fc = Math.cos(fold), fs = Math.sin(fold);
     const go = this.push = this.vf * fc + this.vx * fs;
     if (go > this.peak) { this.peak = go; this.peakT = time; } else this.peak *= Math.exp(-dt / 0.3);      // when you pushed hardest. Remembered longer than the swing lasts, to tell you that it was too early
+    if (!this.pushing && go > WHEN.on) { this.pushing = true; this.pushOn = time; } else if (go < WHEN.on * 0.6) this.pushing = false;
+    // drawn back while the ball is on its way to you: a back swing. After a shot the hand comes back anyway, and that is none
+    if (serving || this.planT < 0) this.load = 0; else if (go < -LOAD.slow) this.load = Math.min(1, this.load - go * real / LOAD.full); else if (!this.pushing && this.pf < 0.9) this.load *= Math.exp(-real / LOAD.keep);
     if (go > keep) { this.pf = go; this.pfT = time; this.aimX = this.dx * fc - this.df * fs; this.aimF = Math.max(this.df * fc + this.dx * fs, 0.15);
       // under a high ball the middle of the table is half-way between straight ahead in your picture and across at the table: from there, as far to the right as to the left
       if (this.hi && T > 0.1) this.aimX = Math.tan((clamp(Math.atan2(this.dx * h, this.df), -1.4, 1.2) + T / 2) * HIGH_AIM) * h * this.aimF; }
@@ -360,8 +370,8 @@ export class Player {
     const s = this.strike, P = this.pre; if (!s.valid || !this.decided || !this.tr) { P.on = false; return; }
     const left = s.t - time, m = Math.max(this.pf, left > 0.06 ? this.usual : this.usual * 0.35), key = this.spinBtn * 8 + (this.fh ? 4 : 0) + this.brushing + 1 + this.meant * 32;
     if (left > 0.26 || left < 0.012) return;
-    if (P.on && P.key === key && (time - P.at < 0.03 || (Math.abs(P.m - m) < 0.5 && Math.abs(P.y - s.y) < 0.03))) return;
-    const sh = this.preShot; this.plan(this.tr.at(s.i, this.pb), 0, m, sh); this.show(sh, sh.ph); P.serve = false; P.at = time; P.m = m; P.key = key; P.y = s.y;
+    if (P.on && P.key === key && (time - P.at < 0.03 || (Math.abs(P.m - m) < 0.5 && Math.abs(P.y - s.y) < 0.03 && Math.abs(P.load - this.load) < 0.25))) return;
+    const sh = this.preShot; this.plan(this.tr.at(s.i, this.pb), 0, m, sh); this.show(sh, sh.ph); P.serve = false; P.at = time; P.m = m; P.key = key; P.y = s.y; P.load = this.load;
   }
   foreseeServe(ball, wait) {
     const b = copyBall(this.pb, ball), sh = this.preShot; b.y += b.vy * wait - 4.905 * wait * wait; b.vy -= 9.81 * wait;
@@ -374,6 +384,14 @@ export class Player {
     const ratio = this.aimF ? clamp(this.aimX / this.aimF, -1.6, 1.6) : 0;
     return { ratio: ratio * wgt, tx: contactX * 0.42 + ratio * wgt * 1.25 };
   }
+  /** When you hit it, -1 to 1: above 0 early, below 0 late, and 0 for as good as anybody gets it. */
+  get timing() {
+    if (this.tardy) return -1; if (this.hi || this.peak < 0.9) return 0;
+    const since = this.now - this.peakT, on = (this.now - this.pushOn) / this.timeScale, [e0, e1] = WHEN.early, [l0, l1] = WHEN.late;
+    return since > e0 ? clamp((since - e0) / (e1 - e0), 0, 1) : this.pushing && since < 0.003 ? -clamp((l0 - on) / (l0 - l1), 0, 1) : 0;
+  }
+  /** The most your paddle does with this button: more after a back swing, but not over the table, where there is no room for one. */
+  most(kind, near) { return S_MAX[kind] * this.gift.power * (1 + LOAD.most * this.load * (1 - near) * (kind === 'back' ? 0.5 : 1)); }
   /**
    * A high ball hangs, drops steeply and may even spin back, so there is no one moment to hit it: your push is the moment. Push while it is
    * anywhere you can reach and the racket goes and meets it. Until you do, the racket waits for it. If you never push, it blocks the ball low down.
@@ -507,11 +525,10 @@ export class Player {
   plan(ball, off, m, sh) {
     const A = this.assist, kind = this.kind(), w = this.w, H = this.how, G = this.gift;
     const u = this.powerCurve(m), steady = off * G.steady;
-    const sm = S_MAX[kind] * G.power;
     // a short ball leaves no room for a big swing: most of what is left goes up the back of the ball, not through it
-    const near = this.hi ? 0 : Player.shortOf(ball.z, ball.y, ball.x), S0 = 1.3 + (sm * (1 - near * SHORT[kind]) - 1.3) * u;
+    const near = this.hi ? 0 : Player.shortOf(ball.z, ball.y, ball.x), sm = this.most(kind, near), S0 = 1.3 + (sm * (1 - near * SHORT[kind]) - 1.3) * u;
     const { ratio, tx } = this.aim(ball.x, m);
-    const goal = clamp(tx, -A.maxTx, A.maxTx);
+    const goal = clamp(tx + this.timing * A.cross * (this.fh ? -1 : 1) * this.hand, -A.maxTx, A.maxTx);      // early: a forehand to the left, a backhand to the right
     // harder is deeper
     const tp = kind === 'back' ? lerp(0.5, 1.0, u) : kind === 'top' ? lerp(0.82, 1.08, u) : lerp(0.75, 1.06, u);
     let beta = strokeBeta(kind, ball.y); if (kind === 'top') beta = lerp(beta, -6 * D, (ball.y - 1.2) / 0.28);      // a high ball is hit forward and down, not brushed up
@@ -571,7 +588,7 @@ export class Player {
   banana(kind, side) { return kind === 'top' && !this.fh && side * this.hand > 0.6 ? 1 : 0; }
   /** The stroke with W or S in it: pressed forward, or taken short. False if this ball cannot be played like that, and then it is an ordinary stroke. */
   mean(ball, kind, u, near, side, goal, sh, off) {
-    const w = this.w, under = clamp(-ball.wx / 200, 0, 1), sm = S_MAX[kind] * this.gift.power;
+    const w = this.w, under = clamp(-ball.wx / 200, 0, 1), sm = this.most(kind, near);
     if (this.meant > 0) {
       const M = MEANT.press, up = lerp(M[kind][0], M[kind][1], under), n = this.banana(kind, side) * near, S = kind === 'back' ? lerp(3.2, M.S, u) : 1.3 + (sm * lerp(1 - near * SHORT[kind] * M.near, M.banana.power, n) - 1.3) * u;
       return solvePress(ball, w, -1, S, kind === 'back' ? [up, up + 0.25, up - 0.25] : n > 0.3 ? [up - 0.05, up + 0.05, up + 0.12, up + 0.19] : [up, up - 0.14, up + 0.14], side * lerp(1, 0.5, near), goal, M.deep, M.spin[kind] + (kind === 'top' ? lerp(0.3, M.banana.spin, n) * near : 0), sh, off);
@@ -582,10 +599,11 @@ export class Player {
   /** Resolve contact. ball sits at the contact point. off: signed distance from blade centre. */
   strikeBall(ball, off) {
     const sh = this.shot, H = this.how, L = this.last, m = this.pf; this.plan(ball, off, m, sh);
-    L.early = this.peak > 0.9 && !this.hi ? this.now - this.peakT : 0; L.touch = Math.abs(off) > TOUCH.off ? 'off' : L.early > TOUCH.early ? 'early' : Math.abs(off) <= TOUCH.centre ? 'centre' : '';
+    L.early = this.peak > 0.9 && !this.hi ? this.now - this.peakT : 0; L.when = this.timing; L.load = this.load;
+    { const [clean, far] = H.meant > 0 && !this.banana(H.kind, H.side) ? this.assist.told : [TOUCH.centre, TOUCH.off], o = Math.abs(off); L.touch = o > far ? 'off' : L.early > TOUCH.early ? 'early' : L.when < -TOUCH.late ? 'late' : o <= clean ? 'centre' : ''; }
     this.apply(ball, sh, sh.ph + H.twist, H.slack);
     L.serve = false; L.kind = H.kind; L.S = sh.S; L.status = sh.status; L.asked = H.asked; L.off = off; L.power = H.u; L.swing = m; L.side = H.side; L.lob = H.lob; L.meant = H.meant;
-    this.usual += (clamp(m, 0.6, 6) - this.usual) * 0.3; this.pf *= 0.3;
+    this.usual += (clamp(m, 0.6, 6) - this.usual) * 0.3; this.pf *= 0.3; this.load = 0;
     this.clearPlan();
   }
   /** Works the serve out. wait: seconds from your push to the hit. */

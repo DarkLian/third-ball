@@ -188,7 +188,7 @@ export class World {
     const T = this.touched, p = this.player, m = this.match, b = this.ball;
     if (m.result || m.hitter !== 0 || m.bounced || (T.at === null && this.time > T.until) || b.z < 0.12) { this.touched = p.after = null; return; }
     if (T.at === null) { if (p.push > 0.7) { T.at = this.time; p.after = b; } return; }      // after: your paddle goes after the ball
-    if (p.push < p.pf * 0.98 || this.time - T.at > 0.03) { this.touched = p.after = null; const c = T.ball; b.vx = c.vx; b.vy = c.vy; b.vz = c.vz; b.wx = c.wx; b.wy = c.wy; b.wz = c.wz; p.strikeBall(b, T.off); if (this.time - this.hitT > LATE[0] && p.last.touch !== 'off') p.last.touch = 'late'; this.lateBy = 0; this.again = (this.again || 0) + 1; this.afterHit(0, p, true); }
+    if (p.push < p.pf * 0.98 || this.time - T.at > 0.03) { this.touched = p.after = null; const c = T.ball; b.vx = c.vx; b.vy = c.vy; b.vz = c.vz; b.wx = c.wx; b.wy = c.wy; b.wz = c.wz; p.tardy = true; p.strikeBall(b, T.off); p.tardy = false; if (this.time - this.hitT > LATE[0] && p.last.touch !== 'off') p.last.touch = 'late'; this.lateBy = 0; this.again = (this.again || 0) + 1; this.afterHit(0, p, true); }
   }
   /** Swept racket plane versus ball, both moving. s: +1 near side, -1 far side. */
   tryHit(side, who, pzb, s) {

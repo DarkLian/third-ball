@@ -143,7 +143,7 @@ export class RacketPose {
     const P = ctl.pre, known = P && P.on && coming && left < 0.3;
     if (known) { const S = Math.hypot(P.vx, P.vy, P.vz) || 1, f = 1 - Math.exp(-dt * (this.pw < 0.05 ? 1e3 : 26)); this.S += (S - this.S) * f; r.set(P.vx * hand / S, P.vy / S, P.vz * d / S); this.path.lerp(r, f).normalize(); }
     this.pw += ((known ? 1 : 0) - this.pw) * (1 - Math.exp(-dt * 22));
-    const sh = ctl.short || 0, len = Math.min(0.64, 0.13 + this.S * 0.044) * (fh ? 1 : 0.78) * (1 - 0.45 * sh), T0 = Math.max(0.07 + 0.06 * this.banana, Math.min(0.2, 2 * len / this.S)), Tsw = mix(0.17, T0, this.pw);      // a forehand is the longer swing
+    const sh = ctl.short || 0, len = Math.min(0.64, 0.13 + this.S * 0.044) * (fh ? 1 : 0.78) * (1 - 0.45 * sh) * (1 + 0.2 * (ctl.load || 0)), T0 = Math.max(0.07 + 0.06 * this.banana, Math.min(0.2, 2 * len / this.S)), Tsw = mix(0.17, T0, this.pw);      // a forehand is the longer swing
     const k = Math.abs(A.turn.a) / 78, near1 = k > 1 ? 1 : k;
     const hq = (ctl.brushing || 0) * hand, H = HOLD[kind], sq2 = Math.abs(hq);
     const hb = coming ? highness(ctl.strike.y) : a.t < 0.7 ? this.high : 0; this.high += (hb - this.high) * (1 - Math.exp(-dt * 14));
@@ -285,7 +285,7 @@ export class RacketPose {
     this.wind += ((plan && tc > 0 && tc < 0.62 ? 1 : 0) - this.wind) * (1 - Math.exp(-dt * 11));   // a late read still starts gently
     if (plan && tc > 0 && tc < 0.62) {
       const S = plan.S, sb = Math.sin(plan.beta), cb = Math.cos(plan.beta), in_ = -side * hand * 0.42 + plan.side * 0.5, L = Math.min(0.46, 0.13 + S * 0.024) * soft;
-      const bx = -in_ * L, by = -sb * L * 0.9 - (kind === 'top' ? 0.05 : 0) * soft, bz = -d * cb * L;
+      const bx = -in_ * L, by = -sb * L * 0.9 + (kind === 'top' ? -0.05 : kind === 'back' ? 0.03 * Math.min(6, S) * (plan.way === 'short' || Math.abs(ctl.strike.z) < 1.3 ? 0.3 : 1) : 0) * soft, bz = -d * cb * L;
       p = 1;
       if (tc > SWING) { const f = sm((0.62 - tc) / (0.62 - SWING)); ox = bx * f; oy = by * f; oz = bz * f; this.load = f; }
       else { const f = 1 - tc / SWING, h = sm(f), g = (f * f * f - f * f) * SWING, v = Math.min(5.5, S * 0.42) * soft; ox = bx * (1 - h) + in_ * v * g; oy = by * (1 - h) + sb * v * g; oz = bz * (1 - h) + d * cb * v * g; this.load = 1 - h; this.go = f; }
@@ -304,10 +304,16 @@ export class RacketPose {
     else if (a.t < 0.3) reach(this, a.hx - px, a.hy - py, a.hz - pz, 1 - sm((a.t - 0.01) / 0.27));
     else { const f = Math.exp(-dt * 9); this.sx *= f; this.sy *= f; this.sz *= f; }
     px += this.sx; py += this.sy; pz += this.sz;
-    const pitch = kind === 'top' ? -0.45 : kind === 'back' ? 0.5 : -0.06;
+    const pitch = kind === 'top' ? -0.45 : kind === 'back' ? 0.5 : -0.06, P = ctl.pre, live = plan && tc > 0 && tc < 0.62;
     n.set(-ctl.x * 0.06, Math.sin(pitch), d * Math.cos(pitch));
-    if (a.t < 0.3) { const h = 1 - sm((a.t - 0.03) / 0.27); n.x += (a.nx - n.x) * h; n.y += (a.ny - n.y) * h; n.z += (a.nz - n.z) * h; }
+    if (P && P.on && live) r.set(P.nx, P.ny, P.nz); else r.copy(n); this.face.lerp(r, 1 - Math.exp(-dt * 40)); if (live) n.copy(this.face);      // the angle it will really hit at, worked out just before    if (a.t < 0.3) { const h = 1 - sm((a.t - 0.03) / 0.27); n.x += (a.nx - n.x) * h; n.y += (a.ny - n.y) * h; n.z += (a.nz - n.z) * h; }
     n.normalize();
+    { const to = live ? (plan.shot === 'banana' ? 1 : 0) : a.t < 0.24 && ctl.last.shot === 'banana' ? 1 : 0; this.banana += (to - this.banana) * (1 - Math.exp(-dt * (to ? 16 : 11))); }
+    const nb = this.banana; let bf = 0;
+    if (nb > 0.01) {      // the banana flick, the same as yours: curled in with the elbow up, then unrolled through the ball
+      const u = clamp01(live ? tc / 0.13 : a.t / 0.2), N = BANANA; bf = (live ? -1 : 1) * u * (2 - u); const M = N.move[bf < 0 ? 0 : 1], k = Math.abs(bf) * (live ? this.wind * 0.8 : 1.7 * (1 - sm((a.t - 0.25) / 0.3)));
+      ox += (hand * M[0] * k - ox) * nb; oy += (M[1] * k * (live ? 1 : 0.5) - oy) * nb; oz += (d * M[2] * k - oz) * nb;
+    }
     this.pos.set(px + ox - n.x * 0.026, py + oy - n.y * 0.026, pz + oz - n.z * 0.026);
     // the wrist lags behind the swing on the way in and rolls over after it
     const lag = side * hand * (this.go * 0.5 - this.load * 0.35);
@@ -315,8 +321,13 @@ export class RacketPose {
     t.set(s * hand * Math.cos(el) - lag, Math.sin(el), d * c * Math.cos(el));
     r.set(-hand * c, 0, d * s).lerp(n.multiplyScalar(this.s < 0 ? -1 : 1), w).normalize(); n.copy(r);
     t.addScaledVector(n, -t.dot(n)).normalize();
+    if (nb > 0.01) {
+      const N = BANANA, tn = through(N.turn, bf) * D2R, lf = through(N.lift, bf) * D2R, rl = through(N.roll, bf) * D2R, st = Math.sin(tn), ct = Math.cos(tn), sl = Math.sin(lf), cl = Math.cos(lf), sr = Math.sin(rl), cr = Math.cos(rl);
+      t.lerp(r.set(hand * st * cl, sl, d * ct * cl), nb).normalize(); r.set(-hand * ct * cr - hand * st * sl * sr, cl * sr, d * st * cr - d * ct * sl * sr);
+      n.lerp(r, nb * sm((Math.abs(bf) - 0.15) / 0.6)).normalize(); t.addScaledVector(n, -t.dot(n)).normalize();
+    }
     x.crossVectors(t, n); q.setFromRotationMatrix(m4.makeBasis(x, t, n));
-    this.q.slerp(q, 1 - Math.exp(-dt * (a.t < 0.04 || near > 0.5 ? 45 : 16)));
+    this.q.slerp(q, 1 - Math.exp(-dt * (a.t < 0.04 || near > 0.3 || nb > 0.5 ? 60 : 16)));
   }
   apply(mesh) { mesh.userData.flick = this.flick; mesh.userData.banana = this.banana; mesh.userData.curl = this.curl; mesh.userData.since = this.lastHit; mesh.userData.way = this.wv; mesh.position.copy(this.pos); mesh.quaternion.copy(this.q); mesh.userData.elbow = this.elbow; mesh.userData.elbowW = this.elbowW; mesh.userData.high = this.high; mesh.userData.drawn = this.drawn || 0; mesh.userData.free = 1 - (this.fw || 0); mesh.userData.shoulder = this.serve && this.elbowW > 0 ? this.serve.S : null; mesh.userData.elbowAt = this.serve ? this.serve.E : null; const G = this.serve; mesh.userData.serveGrip = !!G && G.w > 0.5 && G.fh; mesh.userData.grip = G ? G.grip * sm((G.w - 0.5) * 2.4) : 0; }      // turned back by the time the hand takes the handle again, or the forearm would end beside it
 }

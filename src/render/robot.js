@@ -46,9 +46,11 @@ function turned(points, depth, mat, seg = 32) {
   const c = new THREE.SplineCurve(points.map(p => new THREE.Vector2(p[0], p[1])));
   const m = new THREE.Mesh(new THREE.LatheGeometry(c.getPoints(points.length * 5), seg), mat); m.scale.z = depth; m.castShadow = true; return m;
 }
+const BENDS = 0.75;      // radians: how far a wrist bends without effort
 const NECK = 1.35, HEAD_V = 8, HEAD_W = 24;      // radians from straight ahead, radians a second, and how quickly it follows
 const HIT = 0.47;      // from shoulder to wrist at the hit of a serve, at most: the elbow is still bent
 const FOLD = 80 / 57.3;      // and how far the wrist bends there before they step nearer
+const STAND = { fh: [0.68, 0.3], bh: [-0.3, 0.35] };      // where the body is for a stroke: the ball is this far out to the racket side, and this far in front. A forehand is hit beside the body, a backhand before it
 const HIP = 0.082, THIGH = 0.43, SHIN = 0.42;
 const EDGE_Z = 1.37 + 0.19, EDGE_X = 0.7625 + 0.24;      // the hips stay outside this, so nobody ever stands in the table
 const CHEST = [[0.2, 0.07], [0.3, 0.09], [0.42, 0.1], [0.52, 0.06]];    // height up the trunk, half its depth
@@ -114,9 +116,9 @@ export class RobotFigure {
     this.racket.add(gripHand(glove));
     this.palm = openHand(glove); this.group.add(this.palm); this.hold = 0; this.B = V();
     this.pose = new RacketPose(dir, false); this.serve = new ServePose(); this.sk = 0; this.stance = 0; this.fh = true; this.chosen = false;
-    this.bx = 0; this.bz = -dir * 2.2; this.over = 0; this.lean = 0; this.twist = 0; this.crouch = 0; this.lift = 0; this.yaw = 0; this.bk = 0;
+    this.bx = 0; this.bz = -dir * 2.2; this.over = 0; this.lean = 0; this.twist = 0; this.crouch = 0; this.lift = 0; this.yaw = 0; this.bk = 0; this.swivel = this.spin = 0; this.beside = 0.3; this.behind = 0.4; this.tip = new THREE.Quaternion();
     this.err = V(); this.last = V(); this.lastQ = new THREE.Quaternion(); this.errQ = new THREE.Quaternion(); this.push = V(); this.fresh = true; this.turned = false; this.headV = 0;
-    this.look = new THREE.Vector3(0, 1, 0); this.hint = new THREE.Vector3(this.hand * 0.5, -1, 0);
+    this.look = new THREE.Vector3(0, 1, 0); this.hint = new THREE.Vector3(this.hand * 0.5, -1, 0); this.base = this.hint.clone();      // which way the elbow goes: by itself, and as it is best for the wrist
     this.P = V().set(0, 0, this.bz); this.v = V(); this.A = V(); this.G = V().copy(this.P); this.T = 0.4; this.carry = 1; this.sway = V(); this.sink = 0; this.clear = 0; this.closer = V();
     for (const l of this.legs) { l.F.set(l.side * 0.2, 0, this.bz); l.to.copy(l.F); l.from.copy(l.F); l.rest = 1; l.dur = 0.2; l.h = 0.03; l.yaw = l.y0 = 0; }
   }
@@ -133,13 +135,13 @@ export class RobotFigure {
     const d = this.dir, hand = this.hand;
     // body follows the racket so the arm stays natural
     // forehand or backhand: chosen once for each ball by the side it is coming to
-    // a forehand needs the ball out to the side, not in front of the body: otherwise it is a backhand
+    // a forehand needs the ball out to the side, not in front of the body: otherwise it is a backhand. They have made up their own mind about that, see choosePlan
     if (tc <= 0 && ctl.anim.t > 0.3) this.chosen = false;
-    else if (tc > 0 && !this.chosen) { this.chosen = true; this.fh = (ctl.strike.x - this.bx) * hand > (this.fh ? 0.14 : 0.22); }
+    else if (tc > 0 && !this.chosen) { this.chosen = true; this.fh = ctl.plan ? ctl.plan.fh : (ctl.strike.x - this.bx) * hand > (this.fh ? 0.14 : 0.22); }
     const plan = ctl.plan, trick = ctl.anim.t < 0.3 ? ctl.last.trick : tc > 0 && tc < 0.75 && plan ? plan.trick : '';
     // behind the back: the body goes to the far side of the ball and in front of it, and the arm wraps round
     this.bk = damp(this.bk, trick === 'behind' ? 1 : 0, 9, dt); if (trick === 'behind') this.fh = false;
-    const off = (!this.chosen ? 0.3 : this.fh ? 0.44 : -0.2) * (1 - this.bk) - 0.33 * this.bk, back = 0.4 - 0.58 * this.bk;
+    const G0 = STAND[this.fh ? 'fh' : 'bh'], off = this.beside = damp(this.beside, (!this.chosen ? 0.3 : G0[0]) * (1 - this.bk) - 0.33 * this.bk, tc > 0 ? 30 : 7, dt), back = this.behind = damp(this.behind, (!this.chosen ? 0.4 : G0[1]) - 0.58 * this.bk, tc > 0 ? 30 : 7, dt);
     // serving: a scripted motion around the real contact point, blended in at the start and out after the follow-through
     const sv = ctl.sv, P = this.serve, on = sv.on && sv.tc > -0.24;
     const sx = sv.tossed ? ctl.sb.x : ball.x;
@@ -224,7 +226,10 @@ export class RobotFigure {
     { const l = tmp2.length() - ARM; if (l > 0) { tmp2.multiplyScalar(-l / (l + ARM)); A.H.add(tmp2); this.racket.position.add(tmp2); } }
     // the elbow hangs down, out and a little behind the chest, whichever way the chest is turned
     const E = P.elbow, bk = this.bk * 0.5; mid.set(-0.55 + (E[0] + 0.55) * sk, -0.8 + (E[1] + 0.8) * sk, -0.45 - bk + (E[2] + 0.45) * sk).applyQuaternion(this.torso.quaternion);
-    this.hint.lerp(mid, 1 - Math.exp(-dt * 18));
+    if (this.pose.banana > 0.01) mid.lerp(tmp3.set(-0.8, 0.25, 0.55).applyQuaternion(this.torso.quaternion), this.pose.banana * (tc > 0 ? 1 : 1 - ease((ctl.anim.t - 0.08) / 0.16)));      // a banana flick: the elbow is up in front
+    this.base.lerp(mid, 1 - Math.exp(-dt * 18)); this.hint.copy(this.base);
+    if (sk < 0.999) this.fit(A, 1 - sk, dt, Math.min(ease((ctl.anim.t - 0.02) / 0.1), tc > 0 ? ease((tc - 0.02) / 0.1) : 1));
+    tmp2.subVectors(A.H, A.S); { const l = tmp2.length() - ARM; if (l > 0) { tmp2.multiplyScalar(-l / (l + ARM)); A.H.add(tmp2); this.racket.position.add(tmp2); } }
     joint(A.S, A.H, UPPER, FORE, this.hint, A.E, A.keep, 1 - Math.exp(-dt * (16 + P.swift * sk)));
     between(A.up, A.S, A.E); between(A.lo, A.E, A.H); tmp2.copy(A.E).lerp(A.H, 0.84); between(A.cuff, tmp2, mid2.copy(A.E).lerp(A.H, 0.97));
     A.s.position.copy(A.S); A.e.position.copy(A.E); A.h.position.copy(A.H);
@@ -267,6 +272,27 @@ export class RobotFigure {
     if (!P.near) return;
     S.add(this.closer); mid.fromArray(P.elbow).applyQuaternion(q3); fx.copy(WRIST).applyQuaternion(P.q).add(P.pos); fy.set(0, 1, 0).applyQuaternion(P.q);
     for (let near = 0; near < P.near && fy.angleTo(tmp.subVectors(fx, joint(S, fx, UPPER, FORE, mid, fz))) > FOLD; near += 0.01) { S.x += this.hand * 0.01; this.closer.x += this.hand * 0.01; }
+  }
+
+  /**
+   * A wrist bends only so far. The blade has to face where it faces, but it may turn in its own plane, and the elbow may go out or in: both of them until the handle lies in line with the forearm, as nearly as that arm can.
+   * w: how much of that is wanted, less on a serve, which has its own arm. free: 0 at the hit, when the blade has to face where it faces, 1 well away from it.
+   */
+  fit(A, w, dt, free) {
+    const R = this.racket, b = this.pose.banana; n1.set(0, 0, 1).applyQuaternion(R.quaternion); t1.set(0, 1, 0).applyQuaternion(R.quaternion);
+    // the elbow: of all the places it can be, round the line from shoulder to wrist, the one that leaves least to the wrist without being an odd one
+    tmp3.subVectors(A.H, A.S).normalize(); let best = 1e9, at = 0;
+    for (let i = -6; i <= 6; i++) { const a = i * 0.16; h1.copy(this.hint).applyAxisAngle(tmp3, a); joint(A.S, A.H, UPPER, FORE, h1, mid); f1.subVectors(A.H, mid).normalize(); const up = mid.y - A.S.y, out = Math.asin(Math.min(1, Math.abs(f1.dot(n1)))), c = out * out * (1.6 - 1.2 * free) + a * a * 0.22 + (Math.max(0, up + 0.17) * 4 + Math.max(0, up + 0.02) * 9) * (1 - b); if (c < best) { best = c; at = a; } }
+    this.swivel += (at * w - this.swivel) * (1 - Math.exp(-dt * 12)); this.hint.applyAxisAngle(tmp3, this.swivel);
+    // the blade: turned about the ball until its tip goes on where the forearm points
+    let turn = 0; for (let i = 0; i < 3; i++) { joint(A.S, A.H, UPPER, FORE, this.hint, mid); f1.subVectors(A.H, mid); f1.addScaledVector(n1, -f1.dot(n1)); if (f1.lengthSq() < 1e-5) break; f1.normalize(); h1.copy(t1).applyAxisAngle(n1, turn); let e = Math.atan2(h2.crossVectors(h1, f1).dot(n1), h1.dot(f1)); turn += e * 0.8; A.H.copy(WRIST).applyQuaternion(q3.setFromAxisAngle(n1, turn).multiply(R.quaternion)).add(R.position); }
+    if (turn > Math.PI) turn -= 2 * Math.PI; else if (turn < -Math.PI) turn += 2 * Math.PI;
+    const keep = 0.45, to = Math.sign(turn) * Math.max(0, Math.abs(turn) - keep) * w * (1 - b); this.spin += Math.max(-18 * dt, Math.min(18 * dt, (to - this.spin) * (1 - Math.exp(-dt * 20))));
+    R.quaternion.premultiply(q3.setFromAxisAngle(n1, this.spin)); A.H.copy(WRIST).applyQuaternion(R.quaternion).add(R.position);
+    // away from the hit the blade need not face anywhere in particular: then it tips over with the forearm as well
+    joint(A.S, A.H, UPPER, FORE, this.hint, mid); f1.subVectors(A.H, mid).normalize(); t1.set(0, 1, 0).applyQuaternion(R.quaternion); const bend = t1.angleTo(f1), over = Math.max(0, bend - BENDS) * free * w * (1 - b);
+    q3.identity(); if (over > 1e-3 && bend < 3.1) q3.setFromAxisAngle(h2.crossVectors(t1, f1).normalize(), over); this.tip.slerp(q3, 1 - Math.exp(-dt * (free < 0.5 ? 60 : 16)));
+    R.quaternion.premultiply(this.tip); A.H.copy(WRIST).applyQuaternion(R.quaternion).add(R.position);
   }
 
   /** Where the hips will be t seconds from now, on their way to G. */
@@ -338,4 +364,4 @@ export class RobotFigure {
   }
 }
 const hq = new THREE.Quaternion(), q3 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), ease = v => { v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); };
-const mid2 = V(), tmp3 = V(), eu = new THREE.Euler(), fx = V(), fy = V(), fz = V(), fm = new THREE.Matrix4();
+const n1 = V(), t1 = V(), f1 = V(), h1 = V(), h2 = V(), mid2 = V(), tmp3 = V(), eu = new THREE.Euler(), fx = V(), fy = V(), fz = V(), fm = new THREE.Matrix4();

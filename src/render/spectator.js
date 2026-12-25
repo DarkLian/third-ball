@@ -11,8 +11,10 @@ export const CAMERAS = [
   { id: 'behind', name: 'Behind the player', an: 0, el: 0.3, fov: 58, follow: 2.3 },
   { id: 'top', name: 'From above', an: 0, el: 1.45, fov: 34 },
 ];
-// the barriers round the court, a little inside of them, from the middle sideways and lengthways, from how steep an angle, in radians, a camera looks over the heads of the front rows, and the widest lens, in degrees
-const WALL = [4, 5.4], OVER = 0.36, WIDEST = 72;
+// the barriers round the court, a little inside of them, from the middle sideways and lengthways, from how steep an angle, in radians, a camera looks over the heads of the front rows, the widest lens, in degrees, and how gently the camera comes to a stop there, in metres
+const WALL = [4, 5.4], OVER = 0.36, WIDEST = 79, SLACK = 0.4;
+/** The smaller of the two, but round the corner where one takes over from the other: at a barrier the camera slows down, it does not stop dead. */
+const sooner = (a, b, k = SLACK) => { const h = Math.max(0, k - Math.abs(a - b)) / k; return Math.min(a, b) - h * h * k / 4; };
 export const cameraOf = id => CAMERAS.find(c => c.id === id) || CAMERAS[0];
 
 export class Spectator {
@@ -29,7 +31,7 @@ export class Spectator {
     const side = Math.abs(F.z), pts = this.pts; let tx, ty, tz, need, lens = C.fov, n = 0; const add = (x, y, z) => { pts[n++] = x - tx; pts[n++] = y - ty; pts[n++] = z - tz; };
     if (C.follow) { tx = B.bx * 0.62; ty = 1.12; tz = B.bz - 1.5; } else { tx = (A.bx + B.bx) * 0.3; ty = 0.85; tz = (A.bz + B.bz) * 0.5; }
     // how far back there is room: up to the barriers, or on over the heads of the front rows if it looks down steeply enough
-    const wall = (x, z) => (el > OVER || C.follow ? 14 : Math.max(1.5, Math.min((WALL[0] + Math.sign(F.x) * x) / Math.max(1e-6, Math.abs(F.x)), (WALL[1] + Math.sign(F.z) * z) / Math.max(1e-6, Math.abs(F.z))))), room = wall(tx, tz);
+    const wall = (x, z) => (el > OVER || C.follow ? 14 : Math.max(1.5, Math.min((WALL[0] + Math.sign(F.x) * x) / Math.max(1e-6, Math.abs(F.x)), (WALL[1] + Math.sign(F.z) * z) / Math.max(1e-6, Math.abs(F.z))))), room = wall(tx, tz) - SLACK / 4;
     if (C.follow) need = Math.min(C.follow + 1.5, room);      // you look over them at the table
     else {
       // as near as it can be with both of them in the picture, from the floor to a raised hand, and the whole table
@@ -42,6 +44,6 @@ export class Spectator {
     const c = this.at || (this.at = { d: need, x: tx, y: ty, z: tz, f: lens, vd: 0, vx: 0, vz: 0, vf: 0 }), m = Math.max(1, Math.ceil(dt / 0.008)), h = dt / m; c.y = ty;
     for (let i = 0; i < m; i++) for (const [k, to, w] of [['d', need, need > c.d ? 5 : 1.4], ['f', lens, lens > c.f ? 8 : 1.2], ['x', tx, 4.5], ['z', tz, 4.5]]) { c['v' + k] += (w * w * (to - c[k]) - 2 * w * c['v' + k]) * h; c[k] += c['v' + k] * h; }
     if (Math.abs(cam.fov - c.f) > 1e-3) { cam.fov = c.f; cam.updateProjectionMatrix(); }
-    const d = Math.min(c.d * this.zoom, wall(c.x, c.z)); cam.position.set(c.x - F.x * d, Math.max(0.25, c.y - F.y * d), c.z - F.z * d); cam.lookAt(c.x, c.y, c.z);
+    const d = sooner(c.d * this.zoom, wall(c.x, c.z)); cam.position.set(c.x - F.x * d, Math.max(0.25, c.y - F.y * d), c.z - F.z * d); cam.lookAt(c.x, c.y, c.z);
   }
 }
