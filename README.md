@@ -20,9 +20,9 @@ The game is free. If you like it, you can [donate on Ko-fi](https://ko-fi.com/da
 - `src/feeds.js` Practice returns: the balls you can choose (`FEEDS`), the places (`PLACES`), and how each ball is worked out. Add a row to `FEEDS` for another ball, with a key for it in `src/ui.js`
 - `src/render/serves.js` the robots' serving motions; which robot uses which is `serve.mix` in `ROBOTS`
 - `src/match.js`, `src/world.js` rules and the game loop, no DOM, also runs in Node
-- `src/hits.js` room for recorded paddle and table hits, empty here. Put your own into `src/hits.local.js`; `src/audio.js` plays them
-- `src/synth.js` the other sounds, worked out from what vibrates, and the hits as long as there is no recording
-  The balance of paddle and table hits is tuned to two recordings, "Ping pong sounds" by Aj_ (https://opengameart.org/content/ping-pong-sounds, CC0). The recordings themselves are not in the game
+- `src/hits.js` the recorded paddle and table hits, cut from "Ping pong sample" by freesound_community on [Pixabay](https://pixabay.com/service/license-summary/). They stay under the Pixabay Content License, not the licence of this game; `src/audio.js` plays them
+- `src/synth.js` the other sounds, worked out from what vibrates, and the hits if the recording cannot be played
+  The balance of paddle and table hits is tuned to two recordings, "Ping pong sounds" by Aj_ (https://opengameart.org/content/ping-pong-sounds, CC0). Those two are not in the game
 - `src/render/spectator.js` the cameras of "Watch a match", where two robots play and you look on: `node test/spectate.mjs`
 - `src/render/camera.js` your own eyes: low while the ball is in play, up for a high ball, close over the ball on your serve, on the forehand where the eyes of that body are. Eye height above 1.50 moves back behind you
 - `src/render/`, `src/audio.js`, `src/ui.js`, `src/main.js` everything you see and hear
@@ -32,4 +32,4 @@ Your own body, view and arm: `node test/person.mjs`, `node test/heights.mjs`, `n
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md): use it, change it and share it for anything that is not commercial. [three.js](https://threejs.org), which the page includes, is under the MIT license.
+[PolyForm Noncommercial 1.0.0](LICENSE.md): use it, change it and share it for anything that is not commercial. [three.js](https://threejs.org), which the page includes, is under the MIT license. The recorded hits are under the [Pixabay Content License](https://pixabay.com/service/license-summary/).

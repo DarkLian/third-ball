@@ -3,5 +3,4 @@ node_modules/
 *.zip
 site/
 table-tennis.html
-src/hits.local.js
 !media/*.mp4
