@@ -1,0 +1,8 @@
+// Can the player hit deep, and from far away? node test/longshots.mjs
+// Depth is measured from the net: 0 = net, 137 cm = the far end line.
+import { World, STEP } from '../src/world.js'; import { ROBOTS } from '../src/ai.js'; import { makeBall, stepBall, hit, NET_TOP } from '../src/physics.js'; import { Hand } from './champion.mjs';
+const q = (a, f) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * f))];
+for (const assist of ['casual', 'standard', 'sim']) { let row = ''; const w = new World({ assist, sens: 1, power: 1, autoFoot: true, leftHanded: false }, ROBOTS[3], { bestOf: 9999 }), p = w.player;
+  for (const [kn, kind] of [['flat', 0], ['top', 1], ['back', 2]]) for (const z of [1.6, 2.4, 3.3]) { const cells = []; for (const pow of [1, 2.5, 5, 8]) { const land = []; let ok = 0, sp = 0; for (let k = 0; k < 60; k++) { p.reset(); for (let i = 0; i < 30; i++) p.update(.001, 0, 0, 0, false); p.fh = true; p.spinBtn = kind; p.pf = pow; p.aimX = 0; p.aimF = pow; p.rise = 0; p.sweep = 0;
+      const r = Math.random, b = Object.assign(makeBall(), { x: r() - .5, y: .85 + r() * .3, z, vx: 0, vy: r() * 2 - 1.5, vz: 4 + r() * 5, wx: (r() * 500) - 100 }); p.y = b.y; p.strikeBall(b, 0); sp += Math.hypot(b.vx, b.vy, b.vz); let ev = 0, n = 0; while (!(ev & 29) && n++ < 3000) ev = stepBall(b, .001); if ((ev & 1) && hit.z < 0) { ok++; land.push(-hit.z); } }
+      cells.push(`${(100 * ok / 60).toFixed(0)}% ${land.length ? (q(land, .5) * 100).toFixed(0) : '-'}cm ${(sp / 60 * 3.6).toFixed(0)}km/h`); } row += `  ${assist} ${kn.padEnd(4)} from ${z} m | push 1: ${cells[0]} | 2.5: ${cells[1]} | 5: ${cells[2]} | 8: ${cells[3]}\n`; } console.log(row); }

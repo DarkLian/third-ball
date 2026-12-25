@@ -1,0 +1,9 @@
+// node test/camera.mjs <robot> [screen shape, wide / high]
+// Where on screen (1 = edge) is the ball when it is hit, and how fast does the picture move?
+import { PerspectiveCamera, Vector3 } from 'three'; import { CameraRig } from '../src/render/camera.js'; import { World } from '../src/world.js'; import { ROBOTS } from '../src/ai.js'; import { Human, PEOPLE } from './human.mjs'; import { COUNT_M } from '../src/player.js';
+const [l, asp = 16 / 9] = process.argv.slice(2).map(Number);
+const w = new World({ assist: 'casual', sens: 1, power: 1, autoFoot: true }, ROBOTS[l], { bestOf: 9999 }), h = new Human(PEOPLE.expert), cam = new PerspectiveCamera(CameraRig.fov + Math.max(0, 1.7 - asp) * 26, asp, .08, 60), rig = new CameraRig(), v = new Vector3(); const X = [], Y = [], D = [], V = []; let lx = 0;
+while (w.stats.points < 200) { const [a, b] = h.frame(w, .007), p = w.player; for (let i = 0; i < 7; i++) w.step(a * COUNT_M / 7, b * COUNT_M / 7); rig.update(.007, p, cam); cam.updateMatrixWorld(); V.push(Math.abs(cam.position.x - lx) / .007); lx = cam.position.x;
+  if (w.state === 'rally' && w.match.hitter === 1 && p.strike.valid && Math.abs(p.strike.t - w.time) < .004) { v.set(p.strike.x, p.strike.y, p.strike.z); D.push(v.distanceTo(cam.position)); v.project(cam); X.push(Math.abs(v.x)); Y.push(-v.y); } w.events.length = 0; if (w.state === 'over') w.stateT = 99; }
+const q = (a, f) => [...a].sort((x, y) => x - y)[Math.floor(a.length * f)].toFixed(2);
+console.log(ROBOTS[l].name, asp.toFixed(2), 'balls', X.length, '| side p90/p99', q(X, .9), q(X, .99), 'off-screen', (100 * X.filter(x => x > .97).length / X.length).toFixed(1) + '%', '| low p50/p99', q(Y, .5), q(Y, .99), 'off-screen', (100 * Y.filter(x => x > .95).length / Y.length).toFixed(1) + '%', '| dist p1', q(D, .01), '| cam speed p99', q(V, .99));

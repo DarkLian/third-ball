@@ -1,0 +1,5 @@
+// Slowest single physics step (contacts run the solver) over a long session. node test/cost.mjs <assist>
+import { World, STEP } from '../src/world.js'; import { ROBOTS } from '../src/ai.js'; import { Hand } from './champion.mjs';
+const w = new World({ assist: process.argv[2], sens: 1, power: 1, autoFoot: true, leftHanded: false }, ROBOTS[5], { bestOf: 9999 }), H = new Hand(), c = [];
+for (let i = 0; i < 900000; i++) { H.step(w, STEP); const t = performance.now(); w.step(H.mx, H.mf); const d = performance.now() - t; if (i > 60000 && w.events.some(e => e.type === 'racket')) c.push([d, w.events.find(e => e.type === 'racket').shots === 1 ? 'serve' : w.events.find(e => e.type === 'racket').side ? 'robot' : 'player']); w.events.length = 0; if (w.state === 'over') w.stateT = 99; }
+c.sort((a, b) => a[0] - b[0]); const q = f => c[Math.min(c.length - 1, Math.floor(c.length * f))][0].toFixed(2); console.log(process.argv[2], 'contacts', c.length, 'ms p50/p99/p99.9/max', q(.5), q(.99), q(.999), q(1), 'slowest:', c.slice(-4).map(x => x[1] + ' ' + x[0].toFixed(1)).join(', '));

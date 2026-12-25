@@ -1,0 +1,7 @@
+// Try variations of a robot without editing it. node test/sweep.mjs <robot> '<json overrides>' <points>
+import { World, STEP } from '../src/world.js'; import { ROBOTS } from '../src/ai.js'; import { Hand } from './champion.mjs'; import { Human, PEOPLE } from './human.mjs'; import { COUNT_M } from '../src/player.js';
+const L = { ...ROBOTS[+process.argv[2]], ...JSON.parse(process.argv[3]) }, N = +process.argv[4] || 150; const out = [];
+for (const [who, assist] of [['champion', 'casual'], ['champion', 'standard'], ['expert', 'casual']]) { const w = new World({ assist, sens: 1, power: 1, autoFoot: true, leftHanded: false }, L, { bestOf: 9999 }), H = who === 'champion' ? new Hand() : new Human(PEOPLE[who]); let win = 0, a = 0, b = 0, i = 0, missed = 0; const t0 = Date.now();
+  while (w.stats.points < N && Date.now() - t0 < 14000) { if (H.step) { H.step(w, STEP); a = H.mx; b = H.mf; } else if (i++ % 7 === 0) { [a, b] = H.frame(w, .007); a *= COUNT_M / 7; b *= COUNT_M / 7; } w.step(a, b); for (const e of w.events) if (e.type === 'point') { if (e.result.winner === 0) win++; else if (e.result.reason === 'winner') missed++; } w.events.length = 0; if (w.state === 'over') w.stateT = 99; }
+  out.push(`${who}/${assist} ${(100 * win / w.stats.points).toFixed(0)}% (past you ${(100 * missed / w.stats.points).toFixed(0)}%, rally ${(w.stats.rallySum / w.stats.points).toFixed(1)}, ${(w.stats.fastest[1] * 3.6).toFixed(0)} km/h)`); }
+console.log(process.argv[3], '|', out.join(' | '));

@@ -1,0 +1,7 @@
+// The racket finds the height of the ball by itself. How often is a ball still missed because of its height, and does a push leave the height alone?
+// node test/height.mjs
+import assert from 'node:assert/strict'; import { World, STEP } from '../src/world.js'; import { ROBOTS } from '../src/ai.js'; import { Hand } from './champion.mjs';
+for (const assist of ['casual', 'standard', 'sim']) { const o = { assist, sens: 1, power: 1, autoFoot: true, leftHanded: false };
+  { const w = new World(o, ROBOTS[0], { firstServer: 0, bestOf: 9999 }), p = w.player; for (let i = 0; i < 300; i++) w.step(0, 0); const y0 = p.y; let most = 0; for (let i = 0; i < 900; i++) { w.step(0, i < 300 ? .1 / 300 : i < 600 ? -.1 / 300 : i < 700 ? 3 * Math.sin(Math.PI * (i - 600) / 100) * STEP : 0); most = Math.max(most, Math.abs(p.y - y0)); } assert.ok(most < .005, 'the mouse moves the racket up or down'); }
+  const w = new World(o, ROBOTS[5], { bestOf: 9999 }), H = new Hand(); let miss = 0, high = 0, hit = 0, wins = 0; while (w.stats.points < 150) { H.step(w, STEP); w.step(H.mx, H.mf); for (const e of w.events) { if (e.type === 'whiff') { miss++; if (Math.abs(e.up) > .02) high++; } if (e.type === 'racket' && e.side === 0) hit++; if (e.type === 'point' && e.result.winner === 0) wins++; } w.events.length = 0; if (w.state === 'over') w.stateT = 99; }
+  console.log(' ', assist.padEnd(8), 'win', (wins / 1.5).toFixed(0) + '%', 'hits', hit, 'misses', miss, 'because of height', high); }
