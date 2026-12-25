@@ -168,7 +168,7 @@ function onEvent(e) {
     ui.score(world);
     const m = world.match;
     if (e.outcome === 'game') { const h = m.history[m.history.length - 1]; ui.message(N ? t('Game {0}', N[e.result.winner]) : e.result.winner === 0 ? t('Your game') : t('Game {0}', world.level.name), `${h[0]} : ${h[1]}`, 3); }
-    else if (e.outcome === 'match') ui.message(N ? t('{0} wins the match', N[e.result.winner]) : e.result.winner === 0 ? t('You win the match') : t('{0} wins the match', world.level.name), '', 1.7);
+    else if (e.outcome === 'match') ui.message(N ? t('{0} wins the match', N[e.result.winner]) : e.result.winner === 0 ? t('You win the match') : t('{0} wins the match', world.level.name), '', 2);
     else ui.message(b, e.shots > 9 ? (s ? s.replace(/[.。]$/, '') + (isZh() ? '。' : '. ') : '') + t('{0}-shot rally', e.shots) : s);
     if (!e.result.let && !world.solo && !world.still) audio.applause(e.outcome === 'match' ? 1 : e.outcome === 'game' ? 0.85 : Math.min(0.75, 0.12 + e.shots * 0.055));
     ui.hint('');

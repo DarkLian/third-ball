@@ -166,7 +166,7 @@ export class World {
       else if (!this.solo && m.canHit(1)) this.tryHit(1, foe, pzb, -1);
     }
     if (this.state === 'over') {
-      if (this.stateT > (this.outcome === 'game' ? 3.2 : this.solo || this.still ? 0.7 : 1.7)) {
+      if (this.stateT > (this.outcome === 'match' ? (m.result.winner === 1 || this.near ? 5.2 : 3.4) : this.outcome === 'game' ? 3.8 : this.solo || this.still ? 0.7 : 1.7)) {
         if (this.outcome === 'match') { this.state = 'done'; this.emit('matchOver', {}); return; }
         if (this.outcome === 'game') m.nextGame();
         this.startPoint();

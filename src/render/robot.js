@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { makeRacket, RacketPose, aboveTable } from './racket.js';
 import { ServePose } from './serves.js';
 import { gripHand, openHand, WRIST } from './hands.js';
+import { Spirit } from './spirit.js';
 
 const V = () => new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -80,7 +81,7 @@ export class RobotFigure {
     // chest: narrow waist, broad shoulders
     part(turned([[0.001, 0.175], [0.086, 0.18], [0.108, 0.225], [0.138, 0.3], [0.158, 0.375], [0.158, 0.425], [0.132, 0.478], [0.08, 0.512], [0.047, 0.522]], 0.7, shell));
     part(turned([[0.1235, 0.253], [0.1385, 0.285], [0.1525, 0.325]], 0.715, accent));                         // shirt stripe
-    solid(new THREE.CylinderGeometry(0.021, 0.021, 0.012, 22), glow, 0, 0.392, 0.1115).rotation.x = Math.PI / 2 - 0.12;  // chest light
+    this.light = solid(new THREE.CylinderGeometry(0.021, 0.021, 0.012, 22), glow, 0, 0.392, 0.1115); this.light.rotation.x = Math.PI / 2 - 0.12;  // chest light
     solid(new THREE.CapsuleGeometry(0.045, 0.1, 6, 14), dark, 0, 0.37, -0.092).scale.set(1.35, 1, 0.55);       // battery pack
     // waist: three flexible rings
     part(turned([[0.07, 0.035], [0.083, 0.05], [0.083, 0.07], [0.073, 0.082], [0.082, 0.096], [0.082, 0.116], [0.073, 0.128], [0.084, 0.142], [0.086, 0.165], [0.08, 0.19]], 0.78, dark, 26));
@@ -118,6 +119,7 @@ export class RobotFigure {
     this.pose = new RacketPose(dir, false); this.serve = new ServePose(); this.sk = 0; this.stance = 0; this.fh = true; this.chosen = false;
     this.bx = 0; this.bz = -dir * 2.2; this.over = 0; this.lean = 0; this.twist = 0; this.crouch = 0; this.lift = 0; this.yaw = 0; this.bk = 0; this.swivel = this.spin = 0; this.beside = 0.3; this.behind = 0.4; this.tip = new THREE.Quaternion();
     this.err = V(); this.last = V(); this.lastQ = new THREE.Quaternion(); this.errQ = new THREE.Quaternion(); this.push = V(); this.fresh = true; this.turned = false; this.headV = 0;
+    this.spirit = new Spirit(dir > 0 ? 3 : 5); this.act = 0; this.hop = 0; this.whirl = 0; this.jig = V(); this.gone = V(); this.air = false; this.headTip = new THREE.Quaternion();
     this.look = new THREE.Vector3(0, 1, 0); this.hint = new THREE.Vector3(this.hand * 0.5, -1, 0); this.base = this.hint.clone();      // which way the elbow goes: by itself, and as it is best for the wrist
     this.P = V().set(0, 0, this.bz); this.v = V(); this.A = V(); this.G = V().copy(this.P); this.T = 0.4; this.carry = 1; this.sway = V(); this.sink = 0; this.clear = 0; this.closer = V();
     for (const l of this.legs) { l.F.set(l.side * 0.2, 0, this.bz); l.to.copy(l.F); l.from.copy(l.F); l.rest = 1; l.dur = 0.2; l.h = 0.03; l.yaw = l.y0 = 0; }
@@ -131,7 +133,9 @@ export class RobotFigure {
   setReflections(tex) { for (const m of this.mats) { m.envMap = tex; m.envMapIntensity = 0.55; m.needsUpdate = true; } }
   setVisible(v) { this.group.visible = v; }
 
-  update(dt, ctl, ball, tc, holding, mood) {
+  /** life: what is going on, see Spirit. Without it they only play. */
+  update(dt, ctl, ball, tc, holding, mood, life = null) {
+    const Y = this.spirit, J = Y.now; if (life) Y.update(dt, life); const act = this.act = life ? Y.weight * (1 - this.sk) : 0, toes = life ? Y.bounce * (1 - this.sk) * (tc > 0 && tc < 0.3 ? tc / 0.3 : 1) : 0;
     const d = this.dir, hand = this.hand;
     // body follows the racket so the arm stays natural
     // forehand or backhand: chosen once for each ball by the side it is coming to
@@ -154,8 +158,9 @@ export class RobotFigure {
     if (on) G.set(sx - hand * P.off, 0, -d * (1.56 + P.back)).add(this.closer);
     else if (coming) G.set(ctl.strike.x - hand * off, 0, ctl.strike.z - d * back);
     else G.set(ctl.x - hand * off, 0, ctl.z - d * back);
+    const party = life && Y.party; if (party) { this.aside ||= Math.sign(this.P.x) || 1; G.set(this.aside * 1.5, 0, -d * 1.95); } else this.aside = 0;
     const beside = EDGE_Z + d * this.P.z > 0.001; outside(G, d, beside && Math.abs(G.x) > 0.8);
-    const T = this.T = coming ? Math.max(0.13, tc - 0.03) : on ? 0.3 : ctl.anim.t < 0.25 ? 0.5 : 0.36;
+    const T = this.T = coming ? Math.max(0.13, tc - 0.03) : party ? 0.9 : on ? 0.3 : ctl.anim.t < 0.25 ? 0.5 : 0.36;
     for (const k of ['x', 'z']) { const v = this.v[k], a = 6 * (G[k] - this.P[k]) / (T * T) - 4 * v / T; this.A[k] = a; }
     const al = this.A.length(), am = 75; if (al > am) this.A.multiplyScalar(am / al);
     this.v.addScaledVector(this.A, dt); const vl = this.v.length(); if (vl > 6.2) this.v.multiplyScalar(6.2 / vl);
@@ -180,11 +185,14 @@ export class RobotFigure {
     this.crouch = damp(this.crouch, 0.13 + (tc > 0 ? 0.03 : 0) + mood * -0.06 + Math.max(0, 0.9 - ctl.y) * 0.6, 8, dt);
     this.twist = damp(this.twist, hand * d * ((this.fh ? 1 : -0.7) * eff * (load * 0.95 - go * 0.6) + 0.12 * (this.fh ? 1 : -1)) * (1 - this.bk) + hand * d * 0.95 * this.bk, 17, dt);
     // turn > 0 brings the chest round to the racket side. The feet follow it only when serving.
-    this.stance = hand * d * P.turn * sk + this.twist * 0.35 * (1 - sk);
+    this.stance = hand * d * P.turn * sk + this.twist * 0.35 * (1 - sk) * (1 - act) + this.turnRound(J.whirl * act);
     const crouch = this.crouch + (P.crouch - this.crouch) * sk, lean = this.lean + (P.lean - this.lean) * sk, twist = this.twist + (hand * d * P.turn - this.twist) * sk;
-    const py = 0.9 - crouch * (1 - this.over) - load * 0.05 * eff - this.sink;
-    this.torso.position.set(this.bx, py, this.bz);
-    this.torso.rotation.set(lean + this.over * 0.6, d > 0 ? twist : Math.PI + twist, 0, 'YXZ');
+    const mix = (a, b) => a + (b - a) * act, turn = mix(twist, -J.twist) + this.whirl; this.hop = J.hop * act;
+    const py = 0.9 - mix(crouch * (1 - this.over) + load * 0.05 * eff, J.low) - this.sink + this.hop + toes * 0.016;
+    // the hips sway over feet that stand, or the feet go with them (jig)
+    { const c = Math.cos(this.stance), s = Math.sin(this.stance), k = d * act, x = J.gx * k, z = J.gz * k; this.jig.set(x * c + z * s, 0, z * c - x * s); const a = J.sx * k + (life ? Y.rock * 0.012 * (1 - this.sk) * (tc > 0 && tc < 0.3 ? tc / 0.3 : 1) : 0), b = J.sz * k; this.gone.set(a * c + b * s, 0, b * c - a * s); }
+    this.torso.position.set(this.bx + this.jig.x + this.gone.x, py, this.bz + this.jig.z + this.gone.z);
+    this.torso.rotation.set(mix(lean + this.over * 0.6, J.lean), d > 0 ? turn : Math.PI + turn, J.side * act, 'YXZ');
     this.torso.updateMatrix();
     // arms do not stretch: if the racket is out of reach the trunk leans over from the hips, and only what is left moves the hips
     const A = this.arm;
@@ -216,10 +224,13 @@ export class RobotFigure {
     const at = (o, x, y, z) => o.set(x, y, z).applyMatrix4(M);
     // head
     at(this.head.position, 0, 0.665, 0.015);
-    this.look.lerp(tmp.set(ball.x, ball.y, ball.z), 1 - Math.exp(-dt * 14));
+    // the ball, or whoever is on the other side of the table: a look at them, and in a dance straight ahead
+    tmp.set(ball.x, ball.y, ball.z); if (act > 0.3) { const T = J.you > 0.4 ? tmp2.set(life.x || 0, 1.35, d * 2.1) : tmp2.set(0, 0.62, 3).applyMatrix4(M); tmp.lerp(T, act); } this.look.lerp(tmp, 1 - Math.exp(-dt * (act > 0.3 ? 9 : 14)));
     // a neck turns only so far from the chest, and only so fast: a ball that passes close by, or a new one, does not whip it round
-    hq.copy(this.head.quaternion); if (tmp.subVectors(this.look, this.head.position).length() > 0.05) this.head.lookAt(this.look); { const T = this.torso.quaternion, to = this.head.quaternion, a = to.angleTo(T); if (a > NECK) to.slerp(T, (a - NECK) / a); q3.copy(to); if (this.turned) { const e = hq.angleTo(q3), n = Math.max(1, Math.ceil(dt / 0.004)), s = dt / n; let left = e, go = 0; for (let i = 0; i < n; i++) { this.headV = Math.min(HEAD_V, this.headV + (HEAD_W * HEAD_W * left - 2 * HEAD_W * this.headV) * s); const g = Math.min(left, Math.max(0, this.headV) * s); left -= g; go += g; } to.copy(hq); if (e > 1e-5) to.slerp(q3, go / e); } this.turned = true; }
-    const ey = mood < 0 ? 0.55 : 1.5; for (const e of this.eyes) e.scale.y = damp(e.scale.y, ey, 10, dt);
+    hq.copy(this.bare || this.head.quaternion); if (tmp.subVectors(this.look, this.head.position).length() > 0.05) this.head.lookAt(this.look); { const T = this.torso.quaternion, to = this.head.quaternion, a = to.angleTo(T); if (a > NECK) to.slerp(T, (a - NECK) / a); q3.copy(to); if (this.turned) { const e = hq.angleTo(q3), n = Math.max(1, Math.ceil(dt / 0.004)), s = dt / n; let left = e, go = 0; for (let i = 0; i < n; i++) { this.headV = Math.min(HEAD_V, this.headV + (HEAD_W * HEAD_W * left - 2 * HEAD_W * this.headV) * s); const g = Math.min(left, Math.max(0, this.headV) * s); left -= g; go += g; } to.copy(hq); if (e > 1e-5) to.slerp(q3, go / e); } this.turned = true; }
+    this.bare = (this.bare || q4.clone()).copy(this.head.quaternion);      // without the nod, which goes on top of it and is not turned after
+    if (act > 0.001) { this.head.quaternion.multiply(q3.setFromEuler(eu.set(J.nod * act, (J.no + (J.spin || 0)) * act, J.tilt * act, 'YXZ'))); }
+    const ey = mood < 0 ? 0.55 : 1.5; this.lid = damp(this.lid ?? 1.5, ey + (J.eyes - ey) * act, 10, dt); for (const e of this.eyes) e.scale.y = this.lid * (life ? Y.lids : 1); this.light.scale.setScalar(1 + 0.45 * J.pulse * act);
 
     // racket arm. Away from the hit itself the swing is only as wide as the arm is long
     at(A.S, -0.2, 0.44, 0); tmp2.subVectors(A.H, A.S);
@@ -227,8 +238,10 @@ export class RobotFigure {
     // the elbow hangs down, out and a little behind the chest, whichever way the chest is turned
     const E = P.elbow, bk = this.bk * 0.5; mid.set(-0.55 + (E[0] + 0.55) * sk, -0.8 + (E[1] + 0.8) * sk, -0.45 - bk + (E[2] + 0.45) * sk).applyQuaternion(this.torso.quaternion);
     if (this.pose.banana > 0.01) mid.lerp(tmp3.set(-0.8, 0.25, 0.55).applyQuaternion(this.torso.quaternion), this.pose.banana * (tc > 0 ? 1 : 1 - ease((ctl.anim.t - 0.08) / 0.16)));      // a banana flick: the elbow is up in front
+    if (act > 0 && J.wide > 0) mid.lerp(tmp3.set(-1, 0.05, -0.12).applyQuaternion(this.torso.quaternion), act * J.wide);
     this.base.lerp(mid, 1 - Math.exp(-dt * 18)); this.hint.copy(this.base);
-    if (sk < 0.999) this.fit(A, 1 - sk, dt, Math.min(ease((ctl.anim.t - 0.02) / 0.1), tc > 0 ? ease((tc - 0.02) / 0.1) : 1));
+    const ra = act * J.rw; if (ra > 0.001 || this.waving) this.wave(A, J, ra, dt, tc);
+    if (sk < 0.999) this.fit(A, (1 - sk) * (1 - ra) ** 3, dt, Math.min(ease((ctl.anim.t - 0.02) / 0.1), tc > 0 ? ease((tc - 0.02) / 0.1) : 1));
     tmp2.subVectors(A.H, A.S); { const l = tmp2.length() - ARM; if (l > 0) { tmp2.multiplyScalar(-l / (l + ARM)); A.H.add(tmp2); this.racket.position.add(tmp2); } }
     joint(A.S, A.H, UPPER, FORE, this.hint, A.E, A.keep, 1 - Math.exp(-dt * (16 + P.swift * sk)));
     between(A.up, A.S, A.E); between(A.lo, A.E, A.H); tmp2.copy(A.E).lerp(A.H, 0.84); between(A.cuff, tmp2, mid2.copy(A.E).lerp(A.H, 0.97));
@@ -238,17 +251,19 @@ export class RobotFigure {
     at(B.S, 0.2, 0.44, 0);
     if (mood > 0) at(tmp2, 0.2, 0.5, 0.24); else at(tmp2, 0.27 + go * 0.08, 0.2 + load * 0.12, 0.3 - go * 0.12);   // free arm balances the swing; a fist after a won point
     if (this.B.lengthSq() === 0) this.B.copy(tmp2);
+    if (act * J.lw > 0.001) { at(tmp3, J.lx, J.ly, J.lz); tmp2.lerp(tmp3, act * J.lw); }
     if (holding) tmp2.set(ball.x, Math.min(ball.y, 1.12) - 0.036, ball.z);
-    this.B.lerp(tmp2, 1 - Math.exp(-dt * (holding ? 7 + 21 * this.hold * this.hold : 9)));
+    this.B.lerp(tmp2, 1 - Math.exp(-dt * (holding ? 7 + 21 * this.hold * this.hold : 9 + 24 * act * J.lw)));
     if (Math.abs(this.B.x) < 0.8 && Math.abs(this.B.z) < 1.4 && this.B.y < 0.83) this.B.y += (0.83 - this.B.y) * (1 - Math.exp(-dt * 60));    // rests over the table, not in it
     // palm: flat under the ball while serving, otherwise turned in toward the body in line with the arm
     this.hold = damp(this.hold, holding ? 1 : 0, holding ? 12 : 7, dt);
     fz.subVectors(this.B, B.S); fz.y *= 1 - this.hold; fz.normalize();
     fy.set(hand * (1 - this.hold), 0.35 + this.hold, 0).addScaledVector(fz, -(hand * (1 - this.hold) * fz.x + (0.35 + this.hold) * fz.y)).normalize();
     this.palm.position.copy(this.B); this.palm.quaternion.setFromRotationMatrix(fm.makeBasis(fx.crossVectors(fy, fz), fy, fz));
+    { const f = act * J.fist; this.palm.scale.set(1 + 0.1 * f, 1 + 0.5 * f, 1 - 0.45 * f); }      // closed, it is a fist
     B.H.copy(this.B).addScaledVector(fz, -0.05).addScaledVector(fy, -0.004);
     tmp2.subVectors(B.H, B.S); const over = tmp2.length() - ARM; if (over > 0) { B.H.addScaledVector(tmp2, -over / (over + ARM)); this.palm.position.addScaledVector(tmp2, -over / (over + ARM)); }
-    mid.set(0.5, -1, -0.4).applyQuaternion(this.torso.quaternion);
+    mid.set(0.5, -1, -0.4).lerp(tmp3.set(1, 0.05, -0.12), act * J.wide).applyQuaternion(this.torso.quaternion);
     joint(B.S, B.H, UPPER, FORE, mid, B.E, B.keep, 1 - Math.exp(-dt * 12));
     between(B.up, B.S, B.E); between(B.lo, B.E, B.H); tmp2.copy(B.E).lerp(B.H, 0.84); between(B.cuff, tmp2, mid2.copy(B.E).lerp(B.H, 0.97));
     B.s.position.copy(B.S); B.e.position.copy(B.E); B.h.position.copy(B.H);
@@ -295,6 +310,18 @@ export class RobotFigure {
     R.quaternion.premultiply(this.tip); A.H.copy(WRIST).applyQuaternion(R.quaternion).add(R.position);
   }
 
+  /** The racket arm in a dance or a gesture: the hand where the pose has it, and the blade going on from the forearm, as far toward where it should point as a wrist bends. */
+  wave(A, J, w, dt, tc) {
+    const M = this.torso.matrix, T = this.torso.quaternion, R = this.racket; f1.set(J.rx, J.ry, J.rz).applyMatrix4(M); tmp2.subVectors(f1, A.S); { const l = tmp2.length(), m = ARM * 0.97; if (l > m) f1.copy(A.S).addScaledVector(tmp2, m / l); }
+    joint(A.S, f1, UPPER, FORE, this.hint, mid); h1.subVectors(f1, mid).normalize(); t1.set(J.tx, J.ty, J.tz).normalize().applyQuaternion(T); { const a = h1.angleTo(t1); if (a > BENDS) t1.lerp(h1, 1 - BENDS / a).normalize(); }
+    n1.set(0, 0, 1).applyQuaternion(T).addScaledVector(UP, 0.02); n1.addScaledVector(t1, -n1.dot(t1)); if (n1.lengthSq() < 0.05) { n1.set(0, 1, 0).applyQuaternion(T); n1.addScaledVector(t1, -n1.dot(t1)); } n1.normalize(); if (J.roll) n1.applyAxisAngle(t1, J.roll);
+    q3.setFromRotationMatrix(fm.makeBasis(h2.crossVectors(t1, n1), t1, n1)); h2.copy(WRIST).applyQuaternion(R.quaternion).add(R.position).lerp(f1, w); q3.slerpQuaternions(R.quaternion, q3, w);
+    // the paddle turns as fast as a wrist can, also on its way back to where they play from
+    if (!this.waving) (this.waveQ ||= q4.clone()).copy(R.quaternion); const a = this.waveQ.angleTo(q3), most = 13 * dt + a * (1 - Math.exp(-dt * 14)) * (tc > 0 && tc < 0.4 ? 3 : 0); if (a > most) this.waveQ.slerp(q3, most / a); else this.waveQ.copy(q3); this.waving = w > 0.001 || a > 0.03;
+    R.quaternion.copy(this.waveQ); A.H.copy(h2); R.position.copy(h2).sub(h1.copy(WRIST).applyQuaternion(R.quaternion));
+  }
+  /** All the way round. Once they are, the angle starts from nothing again, and so do those of the feet. */
+  turnRound(a) { if (this.whirl > 5.5 && a < 0.5) for (const l of this.legs) { l.yaw -= 2 * Math.PI; l.y0 -= 2 * Math.PI; } return (this.whirl = a); }
   /** Where the hips will be t seconds from now, on their way to G. */
   ahead(t, o) {
     const T = this.T, u = Math.min(1, t / T), u2 = u * u, u3 = u2 * u, a = 2 * u3 - 3 * u2 + 1, b = (u3 - 2 * u2 + u) * T;
@@ -306,11 +333,13 @@ export class RobotFigure {
    */
   walk(dt, at) {
     const d = this.dir, hand = this.hand, L = this.legs, sc = Math.cos(this.stance), ss = Math.sin(this.stance), sp = this.v.length();
-    const home = (l, t, o) => { const fw = d * (l.side * hand > 0 ? -0.09 : 0.05); this.ahead(t, o); o.x += this.push.x + l.side * 0.215 * sc + fw * ss; o.z += this.push.z - l.side * 0.215 * ss + fw * sc; return o; };
+    const home = (l, t, o) => { const fw = d * (l.side * hand > 0 ? -0.09 : 0.05); this.ahead(t, o); o.x += this.push.x + this.jig.x + l.side * 0.215 * sc + fw * ss; o.z += this.push.z + this.jig.z - l.side * 0.215 * ss + fw * sc; return o; };
     const hip = l => at(l.H, (d > 0 ? l.side : -l.side) * HIP, -0.03, 0);
+    // off the ground both feet go with the body, and come down where it does
+    const flat = this.act > 0.5 && this.spirit.now.slide > 0.5 && sp < 0.2; if (this.hop > 0.02 || flat) for (const l of L) { home(l, 0, tmp2); const k = 1 - Math.exp(-dt * 14); if (l.t < 1) { l.t = 1; l.F.y = 0; } l.F.x += (tmp2.x - l.F.x) * k; l.F.z += (tmp2.z - l.F.z) * k; l.yaw += (this.stance - l.yaw) * k; l.rest = 0; }
     let next = null, most = 0;
     for (const l of L) {
-      hip(l); l.rest += dt; if (l.t < 1) continue;
+      hip(l); l.rest += dt; if (l.t < 1 || this.hop > 0.02 || flat) continue;
       const other = L[l === L[0] ? 1 : 0]; home(l, 0.17, tmp2);
       const x = tmp2.x - l.F.x, z = tmp2.z - l.F.z, e = Math.hypot(x, z), far = Math.hypot(l.H.x - l.F.x, l.H.z - l.F.z) > 0.5;
       const turn = Math.abs(this.stance - l.yaw) > 0.45, still = sp < 0.35 && l.rest > 0.12 && (e > 0.055 || turn);
@@ -328,7 +357,7 @@ export class RobotFigure {
         if (u < 0.75) { home(l, l.dur * (1 - u) + 0.07, tmp2); l.to.lerp(tmp2, 1 - Math.exp(-dt * 16)); }
         l.F.lerpVectors(l.from, l.to, k); l.F.y = Math.sin(u * Math.PI) * l.h; l.yaw = l.y0 + (this.stance - l.y0) * k; if (l.t >= 1) { l.F.y = 0; l.rest = 0; }
       }
-      const r = Math.hypot(l.H.x - l.F.x, l.H.z - l.F.z), up = l.H.y - l.F.y - 0.088, can = Math.sqrt(Math.max(0.09, LEG * LEG - r * r)); need = Math.max(need, up - can);
+      const r = Math.hypot(l.H.x - l.F.x, l.H.z - l.F.z), up = l.H.y - l.F.y - 0.088 - this.hop, can = Math.sqrt(Math.max(0.09, LEG * LEG - r * r)); need = Math.max(need, up - can);
     }
     this.sink = need > this.sink ? damp(this.sink, need, 22, dt) : damp(this.sink, Math.max(0, need), 8, dt);
     this.legsTo(at, sc, ss);
@@ -337,7 +366,8 @@ export class RobotFigure {
     const d = this.dir, LEG = (THIGH + SHIN) * 0.995;
     for (const l of this.legs) {
       at(l.H, (d > 0 ? l.side : -l.side) * HIP, -0.03, 0);
-      const ankle = mid2.set(l.F.x, l.F.y + 0.088, l.F.z); let heel = 0;
+      const ankle = mid2.set(l.F.x, l.F.y + 0.088 + this.hop, l.F.z); let heel = 0, kick = 0;
+      if (this.act > 0.001) { const J = this.spirit.now, R = (d > 0 ? l.side : -l.side) < 0, a = this.act, z = (R ? J.rfz : J.lfz) * a, x = (R ? J.rfx : J.lfx) * a; ankle.x += (z * ss + x * sc) * d; ankle.z += (z * sc - x * ss) * d; ankle.y += (R ? J.rfy : J.lfy) * a; kick = Math.max(0, z) * (R ? J.rfy : J.lfy) * 14 + (R ? J.rft : J.lft) * a; }
       // at full stretch the heel comes up, then the foot is pulled along
       tmp.subVectors(ankle, l.H); const len = tmp.length(); if (len > LEG) { heel = Math.min(1, (len - LEG) / 0.07); ankle.copy(l.H).addScaledVector(tmp, LEG / len); }
       mid.set(l.side * 0.25 * sc + d * ss, 0.1, d * sc - l.side * 0.25 * ss);
@@ -346,7 +376,7 @@ export class RobotFigure {
       l.k.position.copy(l.K); l.j.position.copy(l.H); l.a.position.copy(ankle);
       l.cap.position.copy(l.K).addScaledVector(mid.normalize(), 0.02);
       l.shoe.position.set(ankle.x, Math.max(0, ankle.y - 0.088), ankle.z);
-      l.shoe.rotation.set((l.t < 1 ? Math.sin(l.t * Math.PI) * 0.35 : 0) + heel * 0.5, (d > 0 ? 0 : Math.PI) + l.yaw * 0.8 + l.side * d * 0.16, 0, 'YXZ');
+      l.shoe.rotation.set((l.t < 1 ? Math.sin(l.t * Math.PI) * 0.35 : 0) + heel * 0.5 - Math.min(0.8, kick), (d > 0 ? 0 : Math.PI) + l.yaw * 0.8 + l.side * d * 0.16, 0, 'YXZ');
     }
   }
 
@@ -363,5 +393,5 @@ export class RobotFigure {
     this.lastQ.copy(o); o.premultiply(this.errQ).normalize();
   }
 }
-const hq = new THREE.Quaternion(), q3 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), ease = v => { v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); };
+const q4 = new THREE.Quaternion(), hq = new THREE.Quaternion(), q3 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), ease = v => { v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); };
 const n1 = V(), t1 = V(), f1 = V(), h1 = V(), h2 = V(), mid2 = V(), tmp3 = V(), eu = new THREE.Euler(), fx = V(), fy = V(), fz = V(), fm = new THREE.Matrix4();

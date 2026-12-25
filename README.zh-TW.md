@@ -95,6 +95,7 @@ node build.mjs https://darklian.github.io/third-ball/
   - 每一側、每個按鍵、每個摩擦方向各有四個姿勢。`BODY`、`BODY_O`、`BODY_B` 分別是正手發球、逆旋轉發球（參考樊振東）和反手發球（參考 Ovtcharov）的身體姿勢
   - 按 Q 球拍往左摩擦，按 E 往右，但球拍一定跟著你的手走；`player.js` 的 `serveStroke` 負責分辨引拍和揮拍
 - `src/render/serves.js`：機器人的發球動作。哪個機器人用哪些動作，由 `ROBOTS` 的 `serve.mix` 決定
+- `src/render/spirit.js`：球不在比賽中時對手的動作：七種參考知名慶祝動作的勝利舞（`DANCES`：Pip 跳 [Griddy](https://en.wikipedia.org/wiki/Griddy)、Dexter 跳 Peter Crouch 的機器人舞、Mira 跳 [Roger Milla](https://en.wikipedia.org/wiki/Roger_Milla) 的角旗舞、Viktor 做 C 羅的 Siu、Sora 跳江南 Style、Zenith 擺 Usain Bolt 的閃電手勢、Axiom 跳[月球漫步](https://people.howstuffworks.com/moonwalk.htm)）、短反應（`MOODS`），以及誰會做哪些（`NATURE`）。只是畫面，不影響球和比賽
 - `src/render/spectator.js`：「觀看比賽」的鏡頭，由兩個機器人對打，你在旁邊看
 - `src/pad.js`：畫面角落的小滑鼠：手剛才怎麼移動、按住了哪些鍵
 - `src/render/` 的其他檔案、`src/ui.js`、`src/main.js`：畫面上的其他部分
@@ -196,6 +197,7 @@ node build.mjs https://darklian.github.io/third-ball/
 | 球拍碰到球，以及正反手切換 | `node test/contact.mjs casual 5 expert 60` |
 | 不該有的失誤 | `node test/mistakes.mjs 5 expert casual 300` |
 | 動作粗糙時，球沒打上桌的比例 | `node test/wild.mjs 5 standard 2 200` |
+| 對手會跳舞、有反應和小動作；手腳不拉長、不滑步、不跳動，擊球前一定停下，而且比賽過程和沒有這些動作時完全相同 | `node test/lively.mjs` |
 | 「觀看比賽」的鏡頭 | `node test/spectate.mjs` |
 | 難度模擬 | `sh test/all.sh 150` |
 

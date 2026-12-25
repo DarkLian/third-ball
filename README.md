@@ -93,6 +93,7 @@ node build.mjs https://darklian.github.io/third-ball/
   - Four poses for each side, button and way across the ball. `BODY`, `BODY_O` and `BODY_B` are the bodies of a forehand serve, a reverse pendulum (after Fan Zhendong) and a backhand serve (after Ovtcharov)
   - Q sweeps the paddle to the left and E to the right, but it always goes the way your hand sweeps; `serveStroke` in `player.js` tells the draw back from the stroke
 - `src/render/serves.js`: the robots' serving motions; which robot uses which is `serve.mix` in `ROBOTS`
+- `src/render/spirit.js`: what opponents do when the ball is not in play: seven victory dances after famous ones (`DANCES`: Pip the [Griddy](https://en.wikipedia.org/wiki/Griddy), Dexter Peter Crouch's robot, Mira [Roger Milla](https://en.wikipedia.org/wiki/Roger_Milla) at the corner flag, Viktor Ronaldo's Siu, Sora Gangnam Style, Zenith Usain Bolt's To Di World, Axiom the [moonwalk](https://people.howstuffworks.com/moonwalk.htm)), short reactions (`MOODS`) and who does what (`NATURE`). Only a picture: it never reaches the ball or the match
 - `src/render/spectator.js`: the cameras of "Watch a match", where two robots play and you look on
 - `src/pad.js`: the little mouse in the corner: where your hand has just been, and what you hold
 - The rest of `src/render/`, `src/ui.js` and `src/main.js`: everything else on the screen
@@ -194,6 +195,7 @@ node build.mjs https://darklian.github.io/third-ball/
 | Racket touching the ball, and forehand/backhand changes | `node test/contact.mjs casual 5 expert 60` |
 | Careless errors | `node test/mistakes.mjs 5 expert casual 300` |
 | Rough hands: how often shots miss the table | `node test/wild.mjs 5 standard 2 200` |
+| Opponents dance, react and fidget with a body that never stretches, slides or jumps, stop before the ball is played, and play exactly the same match as without it | `node test/lively.mjs` |
 | The cameras of "Watch a match" | `node test/spectate.mjs` |
 | Difficulty simulations | `sh test/all.sh 150` |
 

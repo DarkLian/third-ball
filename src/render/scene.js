@@ -204,10 +204,10 @@ export class View {
     const tcF = w.foe.strike.valid ? w.foe.strike.t - w.time : -1;
     const mood = w.state === 'over' && w.match.result && !w.match.result.let ? (w.match.result.winner === 1 ? 1 : -1) : 0;
     this.foe.setVisible(!w.solo);
-    if (!w.solo) this.foe.update(dt, w.foe, b, tcF, w.server === 1 && (w.state === 'ready' || (w.state === 'toss' && b.vy > 0)), mood);
+    if (!w.solo) this.foe.update(dt, w.foe, b, tcF, w.server === 1 && (w.state === 'ready' || (w.state === 'toss' && b.vy > 0)), mood, this.life(w, 1, p));
     const demo = !!w.near;
     this.near.setVisible(demo); this.racket.visible = !demo; this.arm.setVisible(!demo && opt.showArm); this.shade.group.visible = !demo && opt.showArm; if (demo) this.toss.show(false); if (demo) this.through.visible = this.hitRing.visible = this.hitDot.visible = this.sweep.m.visible = false;
-    if (demo) this.near.update(dt, w.near, b, w.near.strike.valid ? w.near.strike.t - w.time : -1, w.server === 0 && (w.state === 'ready' || (w.state === 'toss' && b.vy > 0)), -mood);
+    if (demo) this.near.update(dt, w.near, b, w.near.strike.valid ? w.near.strike.t - w.time : -1, w.server === 0 && (w.state === 'ready' || (w.state === 'toss' && b.vy > 0)), -mood, this.life(w, 0, p));
     else {
       const tc = p.strike.valid && w.state === 'rally' ? p.strike.t - w.time : -1;
       this.pose.look(cam); this.pose.update(dt, p, p.hand, p.fh, p.kind(), tc);
@@ -246,6 +246,11 @@ export class View {
     this.updateTrail(dts, b, bx, by, bz, live, opt.spinColor);
     this.renderer.render(this.scene, cam);
   }
+  /** What a player who is a robot knows of the match, for what they do when the ball is not in play. */
+  life(w, side, p) {
+    const o = (this.lives ||= [{}, {}])[side], r = w.match.result && !w.match.result.let ? w.match.result : null; o.id = (side ? w.foe : w.near).L.id; o.state = w.state; o.won = !!r && r.winner === side; o.lost = !!r && r.winner !== side; o.great = !!r && r.reason === 'winner'; o.shots = w.match.shots; o.outcome = w.outcome; o.short = !!w.drill; o.first = !w.drill && w.stats.points === 0; o.receiving = w.server !== side; o.x = w.near ? (side ? w.near.x : w.foe.x) : p.bx;
+    return o;
+  }
   impact(dt, p) {
     const a = p.anim, on = a.t < 0.11; this.racket.updateMatrixWorld();
     if (on && a.t < this.hitT) { this.racket.worldToLocal(this.hitAt.set(a.hx, a.hy, a.hz)); this.hitAt.z = 0; const l = Math.hypot(this.hitAt.x, this.hitAt.y); if (l > 0.07) this.hitAt.multiplyScalar(0.07 / l); }
@@ -281,6 +286,12 @@ export class View {
     const p = w.player;
     if (this.cut) { this.resize(); cam.clearViewOffset(); this.voff = 0; this.rig.snap(p); this.cut = false; }
     this.rig.update(dt, p, cam, w.ball, w.winding);
+    // after a point you look up at your opponent. When the match is over you go on looking, slowly closer, and see them dance, or bow
+    const last = w.outcome === 'match', end = (w.state === 'over' || w.state === 'done') && !w.solo && !w.drill && !(w.match.result && w.match.result.let) ? (last ? 1 : 0.62) : 0, W = end ? (last ? 3.2 : 5) : 6, c = this.toFoe ||= { k: 0, v: 0, near: 0, by: 0, fov: 0, q: new THREE.Quaternion() }; if (!end && c.k < 0.002) { if (c.fov) { c.fov = c.k = c.v = c.near = c.by = 0; this.resize(); } return; }
+    for (let i = 0, n = Math.ceil(dt / 0.008); i < n; i++) { c.v += (W * W * (end - c.k) - 2 * W * c.v) * dt / n; c.k += c.v * dt / n; }
+    if (!c.fov) c.fov = cam.fov; const k = Math.max(0, Math.min(1, c.k)); c.q.copy(cam.quaternion); F.set(this.foe.bx * 0.92, 0.95, this.foe.bz); cam.lookAt(F); cam.quaternion.slerp(c.q, 1 - k); if (end) c.near += ((last ? 1 : w.outcome === 'game' ? 0.6 : 0.2) - c.near) * (1 - Math.exp(-dt * 4)); cam.fov = c.fov + (Math.min(c.fov, 40) - c.fov) * k * c.near; cam.updateProjectionMatrix();
+    // beside the card with the result, and not behind it
+    c.by += ((w.state === 'done' && cam.aspect > 1.25 ? 1 : 0) - c.by) * (1 - Math.exp(-dt * 3)); if (c.by > 0.001) cam.rotateY(Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect * 0.72) * c.by * k);
   }
   updateTrail(dts, b, x, y, z, live, spinColor) {
     if (!live) this.hn = 0;
