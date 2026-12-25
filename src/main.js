@@ -3,6 +3,7 @@ import { ROBOTS, Robot } from './ai.js';
 import { COUNT_M } from './player.js';
 import { View } from './render/scene.js';
 import { Audio } from './audio.js';
+import { Pad } from './pad.js';
 import { UI, loadSettings, explain, report, rivalOf } from './ui.js';
 import { t, setLang, isZh, untranslated } from './i18n.js';
 
@@ -54,6 +55,7 @@ const ui = new UI(settings, {
     if (k === 'eyes') view.setEyes(settings.eyes);
     if (k === 'steady') view.setSteady(settings.steady);
     if (k === 'watch') view.setWatch(settings.watch);
+    if (k === 'pad' || k === 'leftHanded') showPad();
     if (k === 'cam') view.spectate = settings.cam; if (k === 'players') spectate();
     if (k === 'quality') { adapt = 1; view.setScale(settings.quality); }
     if (k === 'tips' && !settings.tips) ui.hint('');
@@ -66,6 +68,7 @@ const ui = new UI(settings, {
   },
 });
 document.getElementById('fps').hidden = !settings.showFps;
+const pad = new Pad(document.getElementById('pad'));
 
 // ---------------------------------------------------------------- mouse and keyboard
 
@@ -82,7 +85,8 @@ async function lock(tries = 6) {
   }
   if (id === wantLock && mode === 'play' && !document.pointerLockElement) free = true;   // embedded pages may forbid it
 }
-function enter() { if (world.names) { mode = 'watch'; resumeIn = 0; ui.show('watch'); return; } mode = 'play'; ui.show('play'); resumeIn = 1.0; mx = my = 0; lock(); }
+function showPad() { const p = document.getElementById('pad'); p.hidden = !settings.pad; p.classList.toggle('right', settings.leftHanded); pad.reset(); }
+function enter() { showPad(); if (world.names) { mode = 'watch'; resumeIn = 0; ui.show('watch'); return; } mode = 'play'; ui.show('play'); resumeIn = 1.0; mx = my = 0; lock(); }
 function pause() {
   if (mode !== 'play' && mode !== 'watch') return;
   mode = 'pause'; wantLock++; keysOff(); ui.count(''); ui.show('pause'); audio.suspend();
@@ -96,7 +100,7 @@ document.addEventListener('pointerlockchange', () => {
 window.addEventListener('blur', () => { drag = false; if (mode === 'play') pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
-function mouse(dx, dy) { if (Math.abs(dx) < 1200 && Math.abs(dy) < 1200) { mx += dx; my += dy; } }
+function mouse(dx, dy) { if (Math.abs(dx) < 1200 && Math.abs(dy) < 1200) { mx += dx; my += dy; pad.move(dx, dy, settings.sens); } }
 window.addEventListener('mousemove', e => {
   if (mode !== 'play') return;
   if (locked || !free) { if (locked) mouse(e.movementX, e.movementY); }
@@ -126,6 +130,7 @@ window.addEventListener('keydown', e => {
     return;
   }
   if (mode !== 'play') return;
+  if (e.code === 'Space') pad.tap('Space'); else if (e.code === 'KeyR' && !world.drill) pad.tap('R');
   if (KEYS[e.code]) { world.player.keys[KEYS[e.code]] = 1; side(); e.preventDefault(); }
   else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && resumeIn <= 0) { if (world.drill || world.state === 'over' || (world.solo && world.state === 'rally')) world.skip(); else world.toss(); } }
   else if (world.drill && !e.ctrlKey && !e.metaKey && !e.altKey && ui.pickKey(e.code)) e.preventDefault();
@@ -214,6 +219,7 @@ function frame(ts) {
     else { dts = dt * settings.speed; advance(dts, settings.speed); }
   } else if (mode === 'menu') { dts = dt; advance(dts, 1); }
   ui.tick(dt); if (mode === 'play') { ui.setHand(world.player.fh); ui.setMeant(world.player.meant); }
+  if (mode === 'play' && settings.pad) pad.draw(dt, world.player.keys, bl, br);
   view.draw(dt, dts, mode === 'play' || mode === 'watch' || mode === 'menu' ? acc : 0, world, settings);
   F.cpu[i] = performance.now() - t0;
 }
@@ -237,4 +243,4 @@ view.warm();
 requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
 
 // test hook: injects through the same path as real mouse events
-window.__tt = { untranslated, explain, get world() { return world; }, get mode() { return mode; }, get free() { return free; }, view, settings, ui, mouse, frames: F, buttons(l, r) { bl = l; br = r; lastBtn = l ? 1 : 2; buttons(); }, noLock() { free = false; locked = true; wantLock++; } };
+window.__tt = { untranslated, explain, get world() { return world; }, get mode() { return mode; }, get free() { return free; }, view, settings, ui, mouse, pad, frames: F, buttons(l, r) { bl = l; br = r; lastBtn = l ? 1 : 2; buttons(); }, noLock() { free = false; locked = true; wantLock++; } };

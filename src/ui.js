@@ -1,15 +1,16 @@
 import { ROBOTS } from './ai.js';
 import { FEEDS, MIX, PLACES, ANYWHERE, PACES, feedOf } from './feeds.js';
 import { CAMERAS, cameraOf } from './render/spectator.js';
+import { MOVES } from './moves.js';
 import { t, setLang, guessLang, collect, apply, LANGS } from './i18n.js';
 const $ = s => document.querySelector(s);
 const kmh = v => Math.round(v * 3.6);
 
 export const DEFAULTS = {
   lang: '', robot: 0, bestOf: 3, assist: 'casual', sens: 1, power: 1, speed: 1, leftHanded: false, autoFoot: true, showArm: true, eyes: 1.48, steady: true, watch: false, blackForehand: true,
-  feedBall: 'easy', feedPlace: 2, feedPace: 1, feedOn: false, guide: true, tips: true, spinColor: false, volume: 0.8, crowd: 0.5, quality: 1, autoQuality: true, showFps: false, cam: 'tv', rival: -1,
+  feedBall: 'easy', feedPlace: 2, feedPace: 1, feedOn: false, guide: true, pad: true, tips: true, spinColor: false, volume: 0.8, crowd: 0.5, quality: 1, autoQuality: true, showFps: false, cam: 'tv', rival: -1,
 };
-const KEY = 'third-ball-settings';
+const KEY = 'third-ball-settings', ONLINE = 'https://darklian.github.io/third-ball/media/strokes/';      // where the recordings are if this file was copied without them
 export function loadSettings() {
   const s = { ...DEFAULTS };
   try {
@@ -55,6 +56,7 @@ const OPTS = [
   ['check', 'steady', 'Steady view', 'For motion sickness: no bobbing or tilting, and your view goes with your swing only a little. Play stays the same'],
   ['check', 'watch', 'Watch the opponent', 'Your view eases a little toward your opponent as they wind up, and back once they hit. Play stays the same'],
   ['check', 'guide', 'Strike guide', 'A ring that closes where and when to hit'],
+  ['check', 'pad', 'Show the mouse', 'How your mouse moves, and the buttons and keys you hold, in a corner of the screen'],
   ['check', 'tips', 'Text tips', 'Hints during play and advice after a lost point'],
   ['check', 'spinColor', 'Show spin in color', 'Orange topspin, blue backspin, purple sidespin, on the trail and on the ball'],
   ['check', 'autoFoot', 'Automatic footwork', 'Turn off to move yourself with W A S D'],
@@ -109,6 +111,7 @@ export class UI {
       $('#feed').append(g); return { p, bs };
     });
     { const e = document.createElement('p'); e.innerHTML = '<kbd data-notext>Space</kbd> <span>Next ball now</span>'; $('#feed').append(e); const h = document.createElement('p'); h.className = 'esc'; h.innerHTML = '<kbd data-notext>1 - =</kbd> <span>Other balls. Esc: click</span>'; $('#feed').append(h); }
+    MOVES.forEach((m, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = m.name; b.onclick = () => this.move(i); $('#moveList').append(b); });
     this.paintPicks(); collect(document.body); this.language();
     this.show('menu');
     // most people who tap a shared link are on a phone: show them a live match and where to play
@@ -118,7 +121,7 @@ export class UI {
     $('#copy').onclick = () => navigator.clipboard.writeText(location.href.split('#')[0]).then(() => { $('#copy').textContent = t('Link copied'); }).catch(() => { $('#copy').hidden = true; });
     $('#anyway').onclick = () => { this.phone = false; $('#phone').hidden = true; this.show('menu'); };
   }
-  language() { setLang(this.s.lang); apply(); this.texts(); this.side = undefined; this.setSide(0); this.fhNow = undefined; this.setHand(true); }
+  language() { setLang(this.s.lang); apply(); this.texts(); this.side = undefined; this.setSide(0); this.fhNow = undefined; this.setHand(true); this.paintMove(); }
   /** Practice returns: choose something, by key or by click. */
   pick(k, v) { this.s[k] = v; saveSettings(this.s); this.paintPicks(); this.showPicks(2.2); this.on.setting(k); }
   paintPicks() {
@@ -153,13 +156,19 @@ export class UI {
   texts() { $('#style').textContent = t(ROBOTS[this.s.robot].style); $('#astText').textContent = t(ASSIST_TEXT[this.s.assist]); }
   show(name) {
     for (const id of ['menu', 'pause', 'result']) $('#' + id).hidden = id !== name;
-    for (const id of ['controls', 'settings']) $('#' + id).hidden = true;
+    for (const id of ['controls', 'moves', 'settings']) $('#' + id).hidden = true;
     if (name === 'menu') { this.radios.forEach(f => f()); this.texts(); } $('#hud').hidden = name === 'menu'; $('#cams').hidden = name !== 'watch'; $('#spins').hidden = this.kind === 'watch'; $('#feed').hidden = !(this.kind === 'return' && (name === 'play' || name === 'pause')); if (name === 'pause') this.paintPicks();
     document.body.classList.toggle('play', name === 'play');
     const f = { menu: '#play', pause: '#resume', result: '#again' }[name]; if (f) $(f).focus({ preventScroll: true });
   }
-  open(id, from) { this.from = from; $('#' + id).hidden = false; $('#' + id + ' .close').focus({ preventScroll: true }); }
-  closeTop() { for (const id of ['controls', 'settings']) if (!$('#' + id).hidden) { $('#' + id).hidden = true; this.from?.focus(); return true; } return false; }
+  /** The strokes to look at: a recording, what to hold, and what the mouse does. */
+  move(i) { this.moveAt = i; this.paintMove(); const g = $('#moveGif'), id = MOVES[i].id + '.gif'; $('#moveNo').hidden = true; g.hidden = false; g.onerror = () => { g.onerror = () => { g.hidden = true; $('#moveNo').hidden = false; }; g.src = ONLINE + id; }; g.src = ''; g.src = 'media/strokes/' + id; }
+  paintMove() {
+    const m = MOVES[this.moveAt || 0]; [...$('#moveList').children].forEach((b, i) => b.setAttribute('aria-pressed', i === (this.moveAt || 0))); $('#moveName').textContent = $('#moveGif').alt = t(m.name); $('#moveHow').textContent = t(m.how);
+    $('#moveKeys').innerHTML = (m.keys.length ? m.keys : ['']).map(k => `<kbd>${t({ L: 'Left button', R: 'Right button', Space: 'Space', '': 'No button' }[k] ?? k)}</kbd>`).join(' + ');
+  }
+  open(id, from) { if (id === 'moves') this.move(this.moveAt || 0); this.from = from; $('#' + id).hidden = false; $('#' + id + ' .close').focus({ preventScroll: true }); }
+  closeTop() { for (const id of ['controls', 'moves', 'settings']) if (!$('#' + id).hidden) { $('#' + id).hidden = true; this.from?.focus(); return true; } return false; }
 
   begin(w, kind) { this.kind = kind; this.w = w; if (w.names) this.paintCams(); this.names(w); if (w.drill) this.showPicks(7); $('#shot').textContent = ''; this.touch(''); this.hint(''); this.hideMsg(); this.score(w); }
   /** Practice counts what goes in and what does not. In a rally that is points. */

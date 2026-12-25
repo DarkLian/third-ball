@@ -12,6 +12,38 @@
 
 遊戲有繁體中文介面，在開始畫面下方就能切換語言。
 
+## 招式示範
+
+都是在遊戲裡用第一人稱錄的，擊球前後有放慢。小滑鼠圖示顯示手怎麼移動、要按住哪些鍵。遊戲選單的「**招式示範**」也看得到同樣的影片。
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="media/strokes/drive.gif" alt="正手平擊" width="100%"><br><b>正手平擊</b><br><kbd>不按鍵</kbd><br>把球拍對準圓圈，圓圈縮小時往前推。</td>
+<td width="33%" valign="top"><img src="media/strokes/block.gif" alt="擋球" width="100%"><br><b>擋球</b><br><kbd>不按鍵</kbd><br>只要把球拍對準圓圈，不用推。</td>
+<td width="33%" valign="top"><img src="media/strokes/loop.gif" alt="正手上旋（拉球）" width="100%"><br><b>正手上旋（拉球）</b><br><kbd>左鍵</kbd><br>先往後拉一點，再快速往前推。</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="media/strokes/backhand.gif" alt="反手上旋（拉球）" width="100%"><br><b>反手上旋（拉球）</b><br><kbd>左鍵</kbd><br>快速往前推。球在身體前面或另一側時，會自動用反手。</td>
+<td width="33%" valign="top"><img src="media/strokes/push.gif" alt="下旋搓球" width="100%"><br><b>下旋搓球</b><br><kbd>右鍵</kbd><br>遇到下旋球時，輕輕往前推。</td>
+<td width="33%" valign="top"><img src="media/strokes/aim.gif" alt="控制方向" width="100%"><br><b>控制方向</b><br><kbd>左鍵</kbd><br>斜著推：往哪邊推，球就往哪邊走。</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="media/strokes/hook.gif" alt="側旋拉球" width="100%"><br><b>側旋拉球</b><br><kbd>左鍵</kbd> + <kbd>Q</kbd><br>快速往前推。Q 往左摩擦球，E 往右摩擦球。</td>
+<td width="33%" valign="top"><img src="media/strokes/fast.gif" alt="往前壓" width="100%"><br><b>往前壓</b><br><kbd>左鍵</kbd> + <kbd>W</kbd><br>球飛過來後按住 W，用力往前推。要打得準才會上桌。</td>
+<td width="33%" valign="top"><img src="media/strokes/drop.gif" alt="近網短球" width="100%"><br><b>近網短球</b><br><kbd>右鍵</kbd> + <kbd>S</kbd><br>球飛過來後按住 S，輕輕往前推。</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="media/strokes/banana.gif" alt="霸王擰（香蕉球擰拉）" width="100%"><br><b>霸王擰（香蕉球擰拉）</b><br><kbd>左鍵</kbd> + <kbd>E</kbd> + <kbd>W</kbd><br>反手位的台內短球：快速往前推。左手持拍時，把 E 換成 Q。</td>
+<td width="33%" valign="top"><img src="media/strokes/smash.gif" alt="殺球" width="100%"><br><b>殺球</b><br><kbd>不按鍵</kbd><br>高球：把球拍對準圓圈，等球落下來再用力往前推。</td>
+<td width="33%" valign="top"><img src="media/strokes/lob.gif" alt="高吊球" width="100%"><br><b>高吊球</b><br><kbd>S</kbd><br>提早按住 S 退到遠台，再輕輕往前推。</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="media/strokes/topserve.gif" alt="上旋發球" width="100%"><br><b>上旋發球</b><br><kbd>空白鍵</kbd> + <kbd>左鍵</kbd><br>按空白鍵拋球，球落下時往前推過去。</td>
+<td width="33%" valign="top"><img src="media/strokes/backserve.gif" alt="下旋發球" width="100%"><br><b>下旋發球</b><br><kbd>空白鍵</kbd> + <kbd>右鍵</kbd><br>按空白鍵拋球，球落下時輕輕往前推過去。</td>
+<td width="33%" valign="top"><img src="media/strokes/sideserve.gif" alt="側旋發球" width="100%"><br><b>側旋發球</b><br><kbd>空白鍵</kbd> + <kbd>右鍵</kbd> + <kbd>E</kbd><br>按空白鍵拋球，先把滑鼠往左拉，球落下時往右掃過去。用 Q 時方向相反。</td>
+</tr>
+</table>
+
 ## 建議與問題回報
 
 不管想法大小，都歡迎告訴我。
@@ -28,7 +60,7 @@ npm install --ignore-scripts
 node build.mjs
 ```
 
-完成後會產生 `table-tennis.html`，只有一個檔案，離線也能玩。
+完成後會產生 `table-tennis.html`，只有一個檔案，離線也能玩。只有「招式示範」的影片是分開的，放在 `media/strokes/`；沒有這個資料夾時，會從網路載入。
 
 `index.html` 是放在網路上的版本，同樣只有一個檔案。要一起產生的話：
 
@@ -48,6 +80,7 @@ node build.mjs https://darklian.github.io/third-ball/
   - 擊球時機也算數（`WHEN`）：早打偏斜線，晚打偏直線。先把滑鼠往後拉是拉拍（`LOAD`）
 - `src/ai.js`：七個機器人對手，實力在 `ROBOTS` 表。`choosePlan` 選球路，`work` 把它變成揮拍
 - `src/feeds.js`：「練習接球」可以選的來球（`FEEDS`）、落點（`PLACES`），以及每一球的算法。想增加來球，就在 `FEEDS` 加一列，並在 `src/ui.js` 設定按鍵
+- `src/moves.js`：招式示範的名稱、按鍵，以及每一招怎麼打。執行 `node build.mjs` 之後，用 `node tools/record.mjs [id]` 可以重錄（需要 Playwright 和 ffmpeg）
 - `src/match.js`、`src/world.js`：規則和遊戲主迴圈，不需要 DOM，也能在 Node 執行
 
 ### 畫面
@@ -63,6 +96,7 @@ node build.mjs https://darklian.github.io/third-ball/
   - 按 Q 球拍往左摩擦，按 E 往右，但球拍一定跟著你的手走；`player.js` 的 `serveStroke` 負責分辨引拍和揮拍
 - `src/render/serves.js`：機器人的發球動作。哪個機器人用哪些動作，由 `ROBOTS` 的 `serve.mix` 決定
 - `src/render/spectator.js`：「觀看比賽」的鏡頭，由兩個機器人對打，你在旁邊看
+- `src/pad.js`：畫面角落的小滑鼠：手剛才怎麼移動、按住了哪些鍵
 - `src/render/` 的其他檔案、`src/ui.js`、`src/main.js`：畫面上的其他部分
 
 ### 聲音
@@ -144,6 +178,7 @@ node build.mjs https://darklian.github.io/third-ball/
 | 手臂的樣子像真人、視角跟著揮拍移動、高球在身體前方擊球 | `node test/ownarm.mjs` |
 | 旋轉和你看到的揮拍一致 | `node test/seenspin.mjs` |
 | 可以選的來球，以及慢動作揮拍 | `node test/feeds.mjs` |
+| 招式示範，以及畫面上的滑鼠 | `node test/moves.mjs` |
 | 聲音，也能輸出成 wav 檔 | `node test/sound.test.mjs <資料夾>` |
 
 </details>

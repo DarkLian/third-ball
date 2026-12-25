@@ -10,6 +10,38 @@
 
 The game is free. If you like it, you can [donate on Ko-fi](https://ko-fi.com/darklian).
 
+## Strokes
+
+Recorded in the game, through your own eyes, and slowed down around the hit. The little mouse shows the way your hand goes, and which buttons and keys to hold. The same recordings are in the game, under **Strokes**.
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="media/strokes/drive.gif" alt="Forehand drive" width="100%"><br><b>Forehand drive</b><br><kbd>No button</kbd><br>Put the racket on the ring, then push forward as it closes.</td>
+<td width="33%" valign="top"><img src="media/strokes/block.gif" alt="Block" width="100%"><br><b>Block</b><br><kbd>No button</kbd><br>Only put the racket on the ring. Do not push.</td>
+<td width="33%" valign="top"><img src="media/strokes/loop.gif" alt="Forehand topspin" width="100%"><br><b>Forehand topspin</b><br><kbd>Left button</kbd><br>Draw back a little, then push forward fast.</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="media/strokes/backhand.gif" alt="Backhand topspin" width="100%"><br><b>Backhand topspin</b><br><kbd>Left button</kbd><br>Push forward fast. A ball at your body or on the other side is a backhand by itself.</td>
+<td width="33%" valign="top"><img src="media/strokes/push.gif" alt="Backspin push" width="100%"><br><b>Backspin push</b><br><kbd>Right button</kbd><br>Push forward gently under a backspin ball.</td>
+<td width="33%" valign="top"><img src="media/strokes/aim.gif" alt="Aiming to the side" width="100%"><br><b>Aiming to the side</b><br><kbd>Left button</kbd><br>Push at an angle: the ball goes the way you push.</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="media/strokes/hook.gif" alt="Sidespin loop" width="100%"><br><b>Sidespin loop</b><br><kbd>Left button</kbd> + <kbd>Q</kbd><br>Push forward fast. Q brushes the ball to the left, E to the right.</td>
+<td width="33%" valign="top"><img src="media/strokes/fast.gif" alt="Fast and deep" width="100%"><br><b>Fast and deep</b><br><kbd>Left button</kbd> + <kbd>W</kbd><br>Press W once the ball is on its way, and push hard. It has to be a clean hit.</td>
+<td width="33%" valign="top"><img src="media/strokes/drop.gif" alt="Drop shot" width="100%"><br><b>Drop shot</b><br><kbd>Right button</kbd> + <kbd>S</kbd><br>Press S once the ball is on its way, and push gently.</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="media/strokes/banana.gif" alt="Banana flick" width="100%"><br><b>Banana flick</b><br><kbd>Left button</kbd> + <kbd>E</kbd> + <kbd>W</kbd><br>A short ball on the backhand, over the table: push forward fast. Left-handed, hold Q instead of E.</td>
+<td width="33%" valign="top"><img src="media/strokes/smash.gif" alt="Smash" width="100%"><br><b>Smash</b><br><kbd>No button</kbd><br>A high ball: put the racket on the ring, wait until the ball has come down, then push hard.</td>
+<td width="33%" valign="top"><img src="media/strokes/lob.gif" alt="Lob" width="100%"><br><b>Lob</b><br><kbd>S</kbd><br>Hold S early to back away from the table, then push gently.</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="media/strokes/topserve.gif" alt="Topspin serve" width="100%"><br><b>Topspin serve</b><br><kbd>Space</kbd> + <kbd>Left button</kbd><br>Space throws the ball up. Push through it as it falls.</td>
+<td width="33%" valign="top"><img src="media/strokes/backserve.gif" alt="Backspin serve" width="100%"><br><b>Backspin serve</b><br><kbd>Space</kbd> + <kbd>Right button</kbd><br>Space throws the ball up. Push gently through it as it falls.</td>
+<td width="33%" valign="top"><img src="media/strokes/sideserve.gif" alt="Sidespin serve" width="100%"><br><b>Sidespin serve</b><br><kbd>Space</kbd> + <kbd>Right button</kbd> + <kbd>E</kbd><br>Space throws the ball up. Draw the mouse to the left, then sweep it to the right through the falling ball. With Q, the other way round.</td>
+</tr>
+</table>
+
 ## Suggestions and bugs
 
 Ideas are welcome, big or small.
@@ -26,7 +58,7 @@ npm install --ignore-scripts
 node build.mjs
 ```
 
-This makes `table-tennis.html`, one self-contained file that works offline.
+This makes `table-tennis.html`, one self-contained file that works offline. Only the recordings under "Strokes" are apart from it, in `media/strokes/`: without that folder they come from the web.
 
 `index.html` is the page on the web, also one file. To make it as well:
 
@@ -46,6 +78,7 @@ node build.mjs https://darklian.github.io/third-ball/
   - When you hit it counts (`WHEN`): early goes across the table, late down the line. Drawing the mouse back first is a back swing (`LOAD`)
 - `src/ai.js`: the seven robots. Skill is the `ROBOTS` table. `choosePlan` picks the shot, `work` turns it into a swing
 - `src/feeds.js`: Practice returns: the balls you can choose (`FEEDS`), the places (`PLACES`), and how each ball is worked out. Add a row to `FEEDS` for another ball, with a key for it in `src/ui.js`
+- `src/moves.js`: the recorded strokes: names, keys, and how each one is played. `node tools/record.mjs [id]` records them again after `node build.mjs` (needs Playwright and ffmpeg)
 - `src/match.js`, `src/world.js`: rules and the game loop, no DOM, also runs in Node
 
 ### What you see
@@ -61,6 +94,7 @@ node build.mjs https://darklian.github.io/third-ball/
   - Q sweeps the paddle to the left and E to the right, but it always goes the way your hand sweeps; `serveStroke` in `player.js` tells the draw back from the stroke
 - `src/render/serves.js`: the robots' serving motions; which robot uses which is `serve.mix` in `ROBOTS`
 - `src/render/spectator.js`: the cameras of "Watch a match", where two robots play and you look on
+- `src/pad.js`: the little mouse in the corner: where your hand has just been, and what you hold
 - The rest of `src/render/`, `src/ui.js` and `src/main.js`: everything else on the screen
 
 ### What you hear
@@ -142,6 +176,7 @@ node build.mjs https://darklian.github.io/third-ball/
 | Your arm is shaped like an arm, your view goes with the swing, and a high ball is hit in front of you | `node test/ownarm.mjs` |
 | The spin is that of the swing you see | `node test/seenspin.mjs` |
 | The balls you can choose, and your swing in slow motion | `node test/feeds.mjs` |
+| The recorded strokes, and the mouse on the screen | `node test/moves.mjs` |
 | Sounds, also as wav files | `node test/sound.test.mjs <folder>` |
 
 </details>

@@ -23,6 +23,7 @@
     <div id="last"><span id="shot"></span><span id="touch"></span></div>
   </div>
   <div id="spins"><span id="hand">Press R <b>Forehand</b></span><span data-k="1">Left button <b>Topspin</b></span><span data-k="0">No button <b>Flat</b></span><span data-k="2">Right button <b>Backspin</b></span><span id="sideL">Hold Q <b>Left sidespin</b></span><span id="sideR">Hold E <b>Right sidespin</b></span><span id="press">Press W <b>Fast and deep</b></span><span id="soft">Press S <b>Soft and short</b></span></div>
+  <canvas id="pad" hidden></canvas>
   <div id="cams" hidden><button type="button" id="cam"><kbd data-notext>C</kbd> <span>Camera</span> <b data-notext></b></button><button type="button" id="nearer"><kbd data-notext>N</kbd> <span>Near player</span> <b data-notext></b></button><button type="button" id="farther"><kbd data-notext>M</kbd> <span>Far player</span> <b data-notext></b></button><p>Drag to look around, wheel to zoom, Space for the next point, Esc to pause</p></div>
 </div>
 
@@ -41,7 +42,7 @@
     </div>
     <p id="astText" data-notext></p>
     <div class="go"><button class="big" id="play">Play match</button><button id="spectate">Watch a match</button><button id="practice">Practice rallies</button><button id="serves">Practice serves</button><button id="returns">Practice returns</button></div>
-    <div class="links"><button class="link" data-open="controls">How to play</button><button class="link" data-open="settings">Settings</button><a class="link" href="https://ko-fi.com/darklian" target="_blank" rel="noopener noreferrer">Donate on Ko-fi</a><a class="link" href="https://github.com/DarkLian/third-ball" target="_blank" rel="noopener noreferrer" data-notext>GitHub</a></div>
+    <div class="links"><button class="link" data-open="controls">How to play</button><button class="link" data-open="moves">Strokes</button><button class="link" data-open="settings">Settings</button><a class="link" href="https://ko-fi.com/darklian" target="_blank" rel="noopener noreferrer">Donate on Ko-fi</a><a class="link" href="https://github.com/DarkLian/third-ball" target="_blank" rel="noopener noreferrer" data-notext>GitHub</a></div>
     <div class="seg" id="lang" role="radiogroup" aria-label="Language"></div>
   </section>
 </main>
@@ -56,7 +57,7 @@
 <div id="pause" class="screen mid" hidden><section class="card">
   <h2 class="t">Paused</h2>
   <button class="big" id="resume">Resume</button>
-  <button data-open="controls">How to play</button><button data-open="settings">Settings</button><button id="quit">Leave match</button>
+  <button data-open="controls">How to play</button><button data-open="moves">Strokes</button><button data-open="settings">Settings</button><button id="quit">Leave match</button>
 </section></div>
 
 <div id="result" class="screen mid" hidden><section class="card wide">
@@ -81,6 +82,16 @@
     <p><kbd>Esc</kbd> <kbd>F</kbd><span>Pause. Full screen.</span></p>
   </div>
   <p class="tip"><b>Reading spin.</b> With "Show spin in color" on in Settings, the trail turns <em class="o">orange</em> for topspin, <em class="b">blue</em> for backspin, <em class="s">purple</em> <span>for sidespin. The coloured panels on the ball turn the way the ball is really turning, slowed down so you can see it.</span> <span>Topspin jumps up off your racket, backspin drops into the net. Lift backspin with topspin, or push it back with backspin.</span></p>
+  <button class="big close">Got it</button>
+</section></div>
+
+<div id="moves" class="screen mid over" hidden><section class="card wide">
+  <h2 class="t">Strokes</h2>
+  <div class="moves">
+    <div id="moveList" role="group" aria-label="Strokes"></div>
+    <div><div class="shot"><img id="moveGif" width="480" height="300" alt=""><p id="moveNo" hidden>The recording could not be loaded.</p></div>
+      <h3 id="moveName" data-notext></h3><p id="moveKeys" data-notext></p><p id="moveHow" data-notext></p><p class="tip">Slowed down around the hit. The little mouse shows the way your hand goes, and what to hold.</p></div>
+  </div>
   <button class="big close">Got it</button>
 </section></div>
 

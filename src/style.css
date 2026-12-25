@@ -30,7 +30,7 @@ button:focus-visible,input:focus-visible,[role=radio]:focus-visible{outline:2px 
 .seg button{flex:1;border:0;border-radius:0;padding:7px 4px;background:none;font-size:15px}
 .seg button[aria-checked=true]{background:var(--txt);color:var(--ink);font-weight:600}
 .go{display:flex;gap:10px}.go .big{flex:1}.panel .go{gap:8px;flex-wrap:wrap}.panel .go .big{flex:1 1 56%}.panel .go #spectate{flex:1 1 32%}.panel .go button{flex:1 1 auto;padding-inline:4px;font-size:15px;white-space:nowrap}
-.links{display:flex;gap:22px}
+.links{display:flex;gap:4px 13px;flex-wrap:wrap}.links .link{font-size:15px;white-space:nowrap}
 #lang{align-self:flex-start;width:220px}
 .card{background:#121a1f;border:1px solid var(--line);border-radius:10px;padding:26px 28px;width:min(330px,100%);display:grid;gap:10px;margin:auto}
 .card.wide{width:min(620px,100%)}
@@ -77,6 +77,12 @@ em{font-style:normal;font-weight:600}em.o{color:var(--ball)}em.b{color:var(--blu
 @media(max-width:720px){#spins{display:none}.two{grid-template-columns:1fr}.keys p{grid-template-columns:1fr;gap:4px}}
 @media(max-height:760px){.panel{padding:20px 30px;gap:10px}h1{font-size:36px}#robots button{padding:4px 12px}#style,#astText{min-height:0}}
 @media(prefers-reduced-motion:reduce){#msg{transition:none}}
+#pad{position:absolute;left:20px;bottom:20px;width:176px;height:128px}#pad.right{left:auto;right:20px}
+#moves .card{width:min(800px,100%);max-height:calc(100vh - 40px);overflow:auto}.moves{display:grid;grid-template-columns:200px 1fr;gap:20px}
+#moveList{display:grid;gap:2px;align-content:start}#moveList button{border:0;background:none;text-align:left;padding:4px 10px;font-size:15px}#moveList button:hover{background:rgba(255,255,255,.1)}#moveList button[aria-pressed=true]{background:var(--txt);color:var(--ink);font-weight:600}
+.shot{aspect-ratio:8/5;background:#0a0f12;border-radius:6px;overflow:hidden;display:grid;place-items:center;color:var(--dim)}.shot img{width:100%;height:auto;display:block}
+.moves h3{font-size:21px;margin:12px 0 6px}#moveKeys{margin-bottom:8px;color:var(--dim)}#moveKeys kbd{color:var(--txt)}#moveHow{min-height:3em}
+@media(max-width:720px){.moves{grid-template-columns:1fr}#moveList{grid-template-columns:1fr 1fr}}
 /* practice returns: what you get. While you play only what is chosen, so that it is not in the way; paused, all of it, to click */
 #feed{position:fixed;left:24px;top:132px;width:236px;z-index:6;background:var(--panel);border-radius:6px;padding:8px 12px 10px;font-size:14px;pointer-events:none;display:grid;gap:7px}
 #feed kbd{font-size:12px;padding:1px 6px;margin-left:5px}#feed p{color:var(--dim)}#feed p kbd{margin:0 4px 0 0}
@@ -101,7 +107,7 @@ body.play #feed.open .esc{display:none}
 @media(max-width:900px){#hint{max-width:92vw}}
 @media(max-height:680px){.panel{padding:9px 28px;gap:6px}h1{font-size:28px}.sub{margin-top:-3px;font-size:14px}h2{margin-bottom:4px;font-size:14px}#robots button{padding:2px 12px}#robots span{font-size:16px}#style,#astText{font-size:14px;line-height:1.35}.seg button{padding:4px}button{padding:7px 14px}
 .keys p{padding:4px 0;font-size:14px}.opt{padding:4px 0}.card{padding:18px 24px;gap:6px}.t{font-size:23px}.tip{padding:4px 0}}
-@media(min-height:1200px){.panel,.card,#board,#feed,#spins,#cams,#bottom,#msg,#fps,#count{zoom:1.35}#hint{max-width:min(900px,40vw)}}
+@media(min-height:1200px){.panel,.card,#board,#feed,#spins,#cams,#pad,#bottom,#msg,#fps,#count{zoom:1.35}#hint{max-width:min(900px,40vw)}}
 /* phone visitors */
 #phone{display:flex;align-items:flex-end}
 #phone section{width:100%;background:var(--panel);padding:22px 22px calc(24px + env(safe-area-inset-bottom));display:grid;gap:10px}
