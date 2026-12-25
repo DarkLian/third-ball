@@ -67,7 +67,8 @@ em{font-style:normal;font-weight:600}em.o{color:var(--ball)}em.b{color:var(--blu
 #count{position:absolute;inset:0;display:grid;place-items:center;font-size:30px;font-weight:700;text-shadow:0 1px 12px #000}#count:empty{display:none}
 #bottom{position:absolute;left:0;right:0;bottom:22px;text-align:center;display:grid;gap:6px;justify-items:center;text-shadow:0 1px 8px rgba(0,0,0,.9)}
 #hint{font-size:17px}#hint:not(:empty){background:var(--panel);padding:6px 16px;border-radius:6px}
-#shot{font-size:16px;color:#dfe6e8;min-height:23px;font-variant-numeric:tabular-nums}
+#last{font-size:16px;color:#dfe6e8;min-height:23px;font-variant-numeric:tabular-nums}
+#touch:not(:empty){margin-left:12px;font-weight:700;color:#7dffb0}#touch[data-k=off]{color:#ffb04d}#touch[data-k=early],#touch[data-k=late]{color:#ffe27a}
 #spins{position:absolute;right:20px;top:46px;display:grid;gap:3px;text-align:right;font-size:14px;color:var(--dim)}
 #spins span{padding:3px 10px;border-radius:4px;background:rgba(13,19,23,.55)}#spins b{color:var(--txt);font-weight:600;margin-left:6px}
 #spins .on{background:var(--txt);color:#46525a}#spins .on b{color:var(--ink)}

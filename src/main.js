@@ -151,7 +151,8 @@ function onEvent(e) {
     ui.shot(e); if (world.names) return;
     if (e.side === 1) { world.incoming = top; whiff = null; } else { rallyHints++; if (e.shots === 1) serveHints++; }
     if (e.side === 0 && e.shots === 1) ui.hint('');
-  } else if (e.type === 'whiff') { if (!whiff) whiff = e; }
+  } else if (e.type === 'late') { if (!world.names) ui.touch(world.player.last.touch); }
+  else if (e.type === 'whiff') { if (!whiff) whiff = e; }
   else if (e.type === 'ready') { ui.score(world); hints(); view.clearTrail(); }
   else if (e.type === 'air') { aired = true; ui.hint(t('Your swing went {0} cm past the ball. Lay the paddle behind it and swing through it.', Math.round(e.off * 100))); }
   else if (e.type === 'catch') { if (!aired) ui.hint(t('Push the mouse forward as the ball falls. Press Space to toss again.')); aired = false; }

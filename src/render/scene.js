@@ -250,7 +250,9 @@ export class View {
     this.hitT = a.t; this.hitRing.visible = on && p.last.kind === 'flat' && Math.abs(p.last.side) < 0.4; this.hitDot.visible = on && a.t < 0.045; if (!on) return;
     const f = a.t / 0.11; for (const m of [this.hitRing, this.hitDot]) { m.position.copy(this.hitAt).applyMatrix4(this.racket.matrixWorld); m.quaternion.copy(this.camera.quaternion); }
     this.hitRing.scale.setScalar(0.03 + 0.06 * (1 - (1 - f) * (1 - f))); this.hitRing.material.opacity = 0.7 * (1 - f);
-    this.hitDot.scale.setScalar(0.026); this.hitDot.material.opacity = 0.8 * (1 - a.t / 0.045);
+    // harder is bigger. Green: right in the middle, orange: off it
+    const hard = Math.min(1, p.last.S / 16), hue = p.last.touch === 'centre' ? 0x7dffb0 : p.last.touch === 'off' ? 0xffb04d : 0xffffff; this.hitRing.material.color.setHex(hue); this.hitDot.material.color.setHex(hue);
+    this.hitDot.scale.setScalar(0.02 + 0.014 * hard); this.hitDot.material.opacity = 0.8 * (1 - a.t / 0.045);
   }
   updateCamera(dt, w, demo) {
     const cam = this.camera;

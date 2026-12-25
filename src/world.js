@@ -11,6 +11,7 @@ const LOWEST = 0.86;                 // how far the thrown ball can drop and sti
 const MISSED = 0.55;                 // your swing missed the thrown ball: seconds until you hold it again
 const LIFT = 0.13;                    // your hand dips and comes up with the ball before it lets go
 const ROBOT_REACH = 0.125;
+const LATE = [0.04, 0.15];             // a push that comes this many seconds after the ball has met your paddle was meant for it, and came late
 
 export class World {
   constructor(settings, level, matchOpts = {}) {
@@ -39,7 +40,7 @@ export class World {
     this.server = this.match.server;
     this.player.clearPlan(); this.player.tossX = this.player.held = null; this.player.armT = 0; this.foe.relax(); if (this.near) this.near.relax();
     this.serveDelay = 0.85 + Math.random() * 0.5;
-    this.touched = this.player.after = null; this.wantToss = false; this.lift = 0; this.tossVisible = true;
+    this.touched = this.player.after = null; this.lateBy = 0; this.wantToss = false; this.lift = 0; this.tossVisible = true;
     this.outcome = null; this.short = false;
     this.foe.newPoint(); if (this.near) this.near.newPoint();
     this.foe.sv.on = false; if (this.near) this.near.sv.on = false;
@@ -138,6 +139,7 @@ export class World {
     }
 
     if (this.touched) this.carryOn();
+    if (this.time < this.lateBy && this.player.push > 1.5 && this.time - this.hitT > LATE[0]) { this.lateBy = 0; if (this.player.last.touch !== 'off') this.player.last.touch = 'late'; this.emit('late', {}); }      // the ball met a paddle that was standing still, and only now you swing
     const pzb = b.z;
     const ev = stepBall(b, dt);
     if (ev) {
@@ -186,7 +188,7 @@ export class World {
     const T = this.touched, p = this.player, m = this.match, b = this.ball;
     if (m.result || m.hitter !== 0 || m.bounced || (T.at === null && this.time > T.until) || b.z < 0.12) { this.touched = p.after = null; return; }
     if (T.at === null) { if (p.push > 0.7) { T.at = this.time; p.after = b; } return; }      // after: your paddle goes after the ball
-    if (p.push < p.pf * 0.98 || this.time - T.at > 0.03) { this.touched = p.after = null; const c = T.ball; b.vx = c.vx; b.vy = c.vy; b.vz = c.vz; b.wx = c.wx; b.wy = c.wy; b.wz = c.wz; p.strikeBall(b, T.off); this.again = (this.again || 0) + 1; this.afterHit(0, p, true); }
+    if (p.push < p.pf * 0.98 || this.time - T.at > 0.03) { this.touched = p.after = null; const c = T.ball; b.vx = c.vx; b.vy = c.vy; b.vz = c.vz; b.wx = c.wx; b.wy = c.wy; b.wz = c.wz; p.strikeBall(b, T.off); if (this.time - this.hitT > LATE[0] && p.last.touch !== 'off') p.last.touch = 'late'; this.lateBy = 0; this.again = (this.again || 0) + 1; this.afterHit(0, p, true); }
   }
   /** Swept racket plane versus ball, both moving. s: +1 near side, -1 far side. */
   tryHit(side, who, pzb, s) {
@@ -209,7 +211,7 @@ export class World {
       off = o;
     } else if (Math.abs(off) > ROBOT_REACH) return;
     b.z = who.pz + (who.z - who.pz) * f;
-    if (human) { const late = who.assist.late, was = late && who.pf < 1 ? copyBall(makeBall(), b) : null; who.strikeBall(b, off); if (was) this.touched = { until: this.time + late, at: null, off, ball: was }; } else who.strikeBall(b, off, side === 1 ? (this.near ? this.near.x : this.player.cover) : this.foe.x);
+    if (human) { if (who.pf < 1) this.lateBy = this.time + LATE[1]; const late = who.assist.late, was = late && who.pf < 1 ? copyBall(makeBall(), b) : null; who.strikeBall(b, off); if (was) this.touched = { until: this.time + late, at: null, off, ball: was }; } else who.strikeBall(b, off, side === 1 ? (this.near ? this.near.x : this.player.cover) : this.foe.x);
     this.match.onHit(side);
     this.afterHit(side, who);
   }
@@ -229,7 +231,7 @@ export class World {
     if (speed > st.fastest[side]) st.fastest[side] = speed;
     if (spin > st.topSpin[side]) st.topSpin[side] = spin;
     this.lastHit = { side, speed, spin, kind: who.last.kind, top: side === 0 ? -b.wx : b.wx, wy: b.wy };
-    this.emit('racket', { side, speed, spin, kind: who.last.kind, S: who.last.S, off: who === this.player ? who.last.off : 0, trick: who === this.player ? (who.last.lob ? 'lob' : '') : who.last.trick, shot: who.last.shot, shots: this.match.shots, again });
+    this.emit('racket', { side, speed, spin, kind: who.last.kind, S: who.last.S, touch: who === this.player ? who.last.touch : '', off: who === this.player ? who.last.off : 0, trick: who === this.player ? (who.last.lob ? 'lob' : '') : who.last.trick, shot: who.last.shot, shots: this.match.shots, again });
     this.replan(false);
   }
   finish() {

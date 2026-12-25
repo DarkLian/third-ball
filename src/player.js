@@ -2,7 +2,7 @@
 // follows the ball by itself.
 // Swing speed = power, swing direction = aim, mouse buttons = brush. Nothing about a shot is random.
 import { TR_DT, racketHit, TABLE_Y, makeBall, copyBall } from './physics.js';
-import { solveStroke, feasibleStroke, solveServe, solveLob, solveCut, makeShot, lands } from './solver.js';
+import { solveStroke, feasibleStroke, hardestStroke, solveServe, solveLob, solveCut, makeShot, lands } from './solver.js';
 import { chooseStrike, makeStrike, window as legalWindow } from './strike.js';
 
 const D = Math.PI / 180;
@@ -78,6 +78,9 @@ const DECIDE = 0.06;                // your serve: a sweep to the side may be th
 const SERVE_AIM = 0.35;              // your serve: how much of the way your view is turned counts for where straight ahead goes
 const CHOP = 0.6, CLEAR = 0.12;      // a cut against a heavy topspin: radians steeper down, and metres higher over the net
 const BLOCK = 20;                  // steps of 4 ms: this long before a high ball is gone the racket goes to it even without a push
+// How well you met the ball, for the word on the screen. off: this far from the middle of the blade, in metres, and it is no longer a clean hit, centre: this near and it is a perfect one. early: your push was at its fastest this many seconds before the hit
+const TOUCH = { off: 0.055, centre: 0.03, early: 0.1 };
+const HARD = 9;                      // m/s: a swing at least this hard that does not get the ball over was too hard, not too soft
 const SHORT = { top: 0.45, flat: 0.5, back: 0.25 };      // how much less you can swing at a ball right over the table
 const REACH_FROM = 0.34;            // seconds before the hit: a ball a little beside your paddle, which still counts, your arm reaches for from here on, so that you see it go
 const SMASH = 0.055;                 // seconds from the start of your push to the hit on a high ball
@@ -102,7 +105,7 @@ export class Player {
     this.pre = { on: false, serve: false, at: 0, m: 0, key: 0, nx: 0, ny: 0, nz: -1, vx: 0, vy: 0, vz: 0 }; this.preShot = makeShot(); this.pb = makeBall();
     this.serveAt = { x: 0, f: 0, off: 0, ok: true }; this.missed = null; this.laidBy = 0; this.handX = this.handF = 0; this.serveWait = 0.1;              // seconds from your push to the hit, on your last serve
     this.how = { kind: 'flat', u: 0, side: 0, asked: 'ok', lob: false, twist: 0, slack: 0 };
-    this.last = { kind: 'flat', S: 0, status: 'ok', off: 0, power: 0, early: 0 };
+    this.last = { kind: 'flat', S: 0, status: 'ok', off: 0, power: 0, early: 0, touch: '' };
     this.anim = { t: 9, nx: 0, ny: 0, nz: -1, vx: 0, vy: 0, vz: 0, hx: 0, hy: 0, hz: 0, fh: true };
     // where and when the racket will meet the ball, if it will: what you see always goes through this point
     this.last.side = 0;
@@ -124,7 +127,7 @@ export class Player {
     this.home = 1.75; this.off = 0; this.z = 1.75; this.pz = 1.75;
     this.y = 0.95; this.ay = 0.95; this.bx = 0; this.bv = 0; this.fh = true; this.decided = false; this.serveFh = true; this.half = 0; this.stand = 0; this.tossX = null; this.held = null; this.armT = 0;
     this.vx = 0; this.vf = 0; this.mf = 0; this.dx = 0; this.df = 0; this.push = 0; this.lifting = false; this.cross = 0; this.lay = 0; this.layF = 0; this.laidBy = 0; this.handX = this.handF = 0; this.missed = null; this.look = 0; this.lookC = 1; this.lookS = 0; this.fallIn = 9; this.move = null; this.swing = null; this.maybe = false; this.strokes = 0; this.hi = false; this.passive = false; this.due = 0; this.dueI = 0; this.smash = 0; this.spent = false; this.lost = false;
-    this.pf = 0; this.pfT = -9; this.sweep = 0; this.serveF = 0; this.hiK = 0; this.homeV = 0; this.walkV = 0; this.walkZ = 0; this.wzV = 0; this.turnK = 1; this.turnT = 0; this.turnX = 0; this.stepHold = 0; this.planT = -1; this.strike.valid = false; this.pace = 0;
+    this.pf = 0; this.pfT = -9; this.peak = 0; this.peakT = -9; this.sweep = 0; this.serveF = 0; this.hiK = 0; this.homeV = 0; this.walkV = 0; this.walkZ = 0; this.wzV = 0; this.turnK = 1; this.turnT = 0; this.turnX = 0; this.stepHold = 0; this.planT = -1; this.strike.valid = false; this.pace = 0;
   }
   /** Time of the last step, for whoever draws you. */
   after = null; now = 0; nearer = 0; calm = 1; settle = 0.09; serving = false; shortK = 0; shortV = 0;
@@ -243,6 +246,7 @@ export class Player {
     // on the forehand you stand turned to the ball, under a high one side-on, and what is straight ahead of you is not the table. A push the way you look and a swing across toward the table are both the stroke
     const T = !serving && this.fh && this.decided && this.strike.valid ? clamp(this.look * h, 0, 1.3) : 0, fold = T > 0.1 ? this.swungIn(T) : 0, fc = Math.cos(fold), fs = Math.sin(fold);
     const go = this.push = this.vf * fc + this.vx * fs;
+    if (go > this.peak) { this.peak = go; this.peakT = time; } else this.peak *= Math.exp(-dt / 0.3);      // when you pushed hardest. Remembered longer than the swing lasts, to tell you that it was too early
     if (go > keep) { this.pf = go; this.pfT = time; this.aimX = this.dx * fc - this.df * fs; this.aimF = Math.max(this.df * fc + this.dx * fs, 0.15);
       // under a high ball the middle of the table is half-way between straight ahead in your picture and across at the table: from there, as far to the right as to the left
       if (this.hi && T > 0.1) this.aimX = Math.tan((clamp(Math.atan2(this.dx * h, this.df), -1.4, 1.2) + T / 2) * HIGH_AIM) * h * this.aimF; }
@@ -515,19 +519,24 @@ export class Player {
     if (kind === 'flat' && this.keys.back && ball.z > 2.1 && m < 1.7 && solveLob(ball, w, -1, clamp(goal, -0.45, 0.45), 0.9 + Math.min(0.6, (ball.z - 2.1) * 0.5), sh)) {
       H.asked = sh.status = 'ok'; H.lob = true; H.twist = 0; H.slack = Math.abs(off) * 0.5; return;
     }
-    solveStroke(ball, w, -1, S0, beta, side, goal, tp, mm, sh);
-    let asked = sh.status;
-    if (sh.status === 'long' || sh.lp > tp + 0.2) {
-      feasibleStroke(ball, w, -1, S0, beta, side, goal, tp, mm, 1, sm, this.tmp, true);
-      const use = this.tmp.S + (S0 - this.tmp.S) * (1 - A.governor);
-      solveStroke(ball, w, -1, use, this.tmp.beta, side, goal, tp, mm, sh);
-    } else if (sh.status === 'short') {
-      feasibleStroke(ball, w, -1, S0, beta, side, goal, tp, mm, 1, A.punch ? 11 : 4, sh);
-    }
     // backspin: the blade laid open under the ball and brushed thin, whenever this ball lets you
     // against topspin you chop steeper down the back of the ball, the more spin the steeper: only so does it not jump up off the blade. Without a push it is a block
     const cuts = kind === 'back' && !this.hi, heavy = m > 0.5 ? clamp(ball.wx / 400, 0, 1.2) : 0, over = mm + CLEAR * heavy, down = beta - CHOP * heavy, deep = Math.min(1.05, tp + 0.25 * heavy);
-    if (cuts && solveCut(ball, w, -1, Math.max(3.2, S0), down, side, goal, deep, over, this.tmp)) { Object.assign(sh, this.tmp); asked = 'ok'; }
+    let asked = 'ok';
+    if (!cuts || !solveCut(ball, w, -1, Math.max(3.2, S0), down, side, goal, deep, over, sh)) {
+      solveStroke(ball, w, -1, S0, beta, side, goal, tp, mm, sh);
+      asked = sh.status;
+      if ((asked !== 'ok' || sh.lp > tp + 0.2) && (asked !== 'short' || S0 > HARD) && hardestStroke(ball, w, -1, S0, beta, side, goal, tp, mm, this.tmp)) {
+        // too hard for this ball: the hardest swing that lands, and what your wrist does not hold back of the rest makes the ball go long
+        Object.assign(sh, this.tmp); const more = 1 + (S0 / sh.S - 1) * (1 - A.governor); sh.S *= more; sh.vx *= more; sh.vy *= more; sh.vz *= more; if (sh.S < S0 * 0.99) asked = 'long';
+      } else if (sh.status === 'long' || sh.lp > tp + 0.2) {
+        feasibleStroke(ball, w, -1, S0, beta, side, goal, tp, mm, 1, sm, this.tmp, true);
+        const use = this.tmp.S + (S0 - this.tmp.S) * (1 - A.governor);
+        solveStroke(ball, w, -1, use, this.tmp.beta, side, goal, tp, mm, sh);
+      } else if (sh.status === 'short') {
+        feasibleStroke(ball, w, -1, S0, beta, side, goal, tp, mm, 1, A.punch ? 11 : 4, sh);
+      }
+    }
     H.twist = -A.twist * Math.sign(off) * Math.min(2, (steady / 0.08) ** 2);
     const slack = H.slack = Math.abs(steady) * (this.s.assist === 'casual' ? 0.4 : 1); H.asked = asked;
     // sure: a hit this close to the middle of the blade stays on the table, because the wrist allows for the rest of the spin too
@@ -541,6 +550,7 @@ export class Player {
   /** Resolve contact. ball sits at the contact point. off: signed distance from blade centre. */
   strikeBall(ball, off) {
     const sh = this.shot, H = this.how, L = this.last, m = this.pf; this.plan(ball, off, m, sh);
+    L.early = this.peak > 0.9 && !this.hi ? this.now - this.peakT : 0; L.touch = Math.abs(off) > TOUCH.off ? 'off' : L.early > TOUCH.early ? 'early' : Math.abs(off) <= TOUCH.centre ? 'centre' : '';
     this.apply(ball, sh, sh.ph + H.twist, H.slack);
     L.serve = false; L.kind = H.kind; L.S = sh.S; L.status = sh.status; L.asked = H.asked; L.off = off; L.power = H.u; L.swing = m; L.side = H.side; L.lob = H.lob;
     this.usual += (clamp(m, 0.6, 6) - this.usual) * 0.3; this.pf *= 0.3;
@@ -568,7 +578,7 @@ export class Player {
   serveBall(ball) {
     const sh = this.shot, H = this.how, L = this.last;
     this.pre.on = this.pre.serve = false; this.planServe(ball, this.serveWait, sh); this.apply(ball, sh, sh.ph, 0.5 * this.assist.serveRisk * this.serveAt.off);
-    L.serve = true; L.kind = H.kind; L.S = sh.S; L.status = sh.status; L.asked = sh.status; L.off = 0; L.power = H.u; L.swing = this.serveF; L.side = H.side; L.late = this.assist.serveRisk ? H.late : 0; L.lob = false;
+    L.serve = true; L.touch = ''; L.early = 0; L.kind = H.kind; L.S = sh.S; L.status = sh.status; L.asked = sh.status; L.off = 0; L.power = H.u; L.swing = this.serveF; L.side = H.side; L.late = this.assist.serveRisk ? H.late : 0; L.lob = false;
     this.pf = 0; this.serveF = 0;
     this.clearPlan();
   }

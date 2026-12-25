@@ -171,6 +171,21 @@ export function feasibleStroke(ball, w, dir, S, beta, side, tx, tp, minMargin, s
   return out;
 }
 
+/**
+ * The swing nearest to this one, S or a little less, that still puts the ball on the table. A swing that is too hard as it is may also go a little
+ * more forward through the ball, as a real arm does. False if nothing near it lands.
+ */
+export function hardestStroke(ball, w, dir, S, beta, side, tx, tp, minMargin, out) {
+  for (const [slower, less] of beta > 0.3 ? NEAREST : SLOWER) {
+    solveStroke(ball, w, dir, S * slower, beta - less, side, tx, tp, minMargin, out); out.beta = beta - less;
+    if (out.status === 'ok' && !tooDeep(out, tp)) return true;
+  }
+  return false;
+}
+// each step slower is 4 percent, each step more forward 4 degrees and counts a little more than that. The nearest to what was asked for come first
+const SLOWER = Array.from({ length: 13 }, (_, i) => [0.96 ** i, 0]);
+const NEAREST = SLOWER.flatMap((s, i) => [0, 1, 2].map(j => [s[0], j * 0.07, i + j * 1.2])).sort((a, b) => a[2] - b[2]);
+
 /** Set a racket swing in world axes on a shot, then see where it sends the ball. */
 function swing(ball, w, dir, o, S, beta, side, th, ph, alpha) {
   const cb = Math.cos(beta); o.S = S; o.beta = beta; o.th = th; o.ph = ph;
@@ -180,14 +195,22 @@ function swing(ball, w, dir, o, S, beta, side, th, ph, alpha) {
 const trial = makeShot();
 /**
  * Generic search: try a grid of swings with quick flights, then polish the best with precise ones.
- * grid(visit) calls visit(S, beta, side, th, ph, alpha); cost() scores the flight just made (Infinity = useless).
+ * grid(visit) calls visit(S, beta, side, th, ph, alpha); cost() scores the flight just made (Infinity = useless). most: how many of the quick ones,
+ * each at another speed, are polished. The quick flights cannot always tell which of them is really the best.
  */
-function hunt(ball, w, dir, grid, cost, limit, out, tx) {
-  let best = Infinity, g = null; coarse = true;
-  grid((S, beta, side, th, ph, alpha) => { swing(ball, w, dir, trial, S, beta, side, th, ph, alpha); const c = cost(); if (c < best) { best = c; g = [S, beta, side, th, ph, alpha]; } });
-  coarse = false; if (!g) return false;
-  best = Infinity;
-  let hS = 0.45, hT = 0.05;
+function hunt(ball, w, dir, grid, cost, limit, out, tx, most = 1) {
+  const found = new Map(); coarse = true;                     // the best quick one of each swing speed
+  grid((S, beta, side, th, ph, alpha) => { swing(ball, w, dir, trial, S, beta, side, th, ph, alpha); const c = cost(), f = found.get(S); if (c < (f ? f.c : Infinity)) found.set(S, { c, g: [S, beta, side, th, ph, alpha] }); });
+  coarse = false; if (!found.size) return false;
+  let best = Infinity, g = null;
+  for (const f of [...found.values()].sort((a, b) => a.c - b.c).slice(0, most)) { const c = polish(ball, w, dir, f.g, cost, tx); if (c < best || !g) { best = c; g = f.g; } }
+  if (best > limit) return false;
+  swing(ball, w, dir, trial, ...g); const c = cost(); for (const k in trial) out[k] = trial[k];
+  out.lx = fl.x; out.lp = fl.p; out.margin = fl.margin; out.status = 'ok'; return c <= limit;
+}
+/** Improves swing g in place with precise flights, and returns what it then costs. */
+function polish(ball, w, dir, g, cost, tx) {
+  let best = Infinity, hS = 0.45, hT = 0.05;
   for (let i = 0; i < 6; i++, hS *= 0.6, hT *= 0.6) {
     if (tx !== undefined) {                                  // turn the blade until it also goes where it was aimed
       swing(ball, w, dir, trial, ...g); const x0 = fl.x; swing(ball, w, dir, trial, g[0], g[1], g[2], g[3], g[4] + 0.03, g[5]); const k = (fl.x - x0) / 0.03;
@@ -195,9 +218,7 @@ function hunt(ball, w, dir, grid, cost, limit, out, tx) {
     }
     const S0 = g[0], T0 = g[3];
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { if (tx === undefined && i && !a && !b) continue; swing(ball, w, dir, trial, S0 + a * hS, g[1], g[2], T0 + b * hT, g[4], g[5]); const c = cost(); if (c < best) { best = c; g[0] = S0 + a * hS; g[3] = T0 + b * hT; } } }
-  if (best > limit) return false;
-  swing(ball, w, dir, trial, ...g); const c = cost(); for (const k in trial) out[k] = trial[k];
-  out.lx = fl.x; out.lp = fl.p; out.margin = fl.margin; out.status = 'ok'; return c <= limit;
+  return best;
 }
 
 /** High defensive ball: up over everything and down near the end line. rise: clearance over the net in metres. */
@@ -210,10 +231,11 @@ export function solveLob(ball, w, dir, tx, rise, out) {
 /** A cut under the ball with the blade laid open, as thin as it can be: of all the ways to put it there, the one with the most backspin. False if this ball cannot be played like that. */
 export function solveCut(ball, w, dir, S, beta, side, tx, tp, minMargin, out, off = 0) {
   const alpha = Math.atan2(tx - ball.x, tp - ball.z * dir); offBlade = off;      // off: this far from the middle of the blade
-  const ok = hunt(ball, w, dir, v => { for (const s of [1, 0.85, 0.7, 0.55]) for (const b of [0, -0.25, 0.25]) for (let th = 0; th <= 1.25; th += 0.07) v(S * s, beta + b, side, th, alpha - side * 0.18, alpha); },
-    () => (tb.vz * dir <= 0.05 || fl.up || fl.p < 0.15 || fl.p > HALF_L - 0.06 || fl.margin < 0.012 ? Infinity : Math.abs(fl.p - tp) * 4 + Math.max(0, minMargin - fl.margin) * 30 + Math.max(0, fl.margin - 0.15) * 7 + fl.t * 0.6 + dir * tb.wx / CUT + 4), 8, out, tx);
+  const ok = hunt(ball, w, dir, v => { for (const s of [S, ...RUNGS.filter(r => r < S * 0.97)]) for (const b of [0, -0.25, 0.25]) for (let th = 0; th <= 1.25; th += 0.07) v(s, beta + b, side, th, alpha - side * 0.18, alpha); },
+    () => (tb.vz * dir <= 0.05 || fl.up || fl.p < 0.15 || fl.p > HALF_L - 0.06 || fl.margin < 0.012 ? Infinity : Math.abs(fl.p - tp) * 4 + Math.max(0, minMargin - fl.margin) * 30 + Math.max(0, fl.margin - 0.15) * 7 + fl.t * 0.6 + dir * tb.wx / CUT + 4), 8, out, tx, 3);
   offBlade = 0; return ok;
 }
+const RUNGS = [2.6, 3.2, 4, 5, 6.2, 7.6];      // the slower swings tried as well, in m/s. Always the same ones: whatever a softer push finds, a harder one finds too
 const CUT = 220;                  // how much backspin, in radians a second, is worth 25 cm of depth
 
 /** From far out wide: past the outside of the net post and curling back onto the table. */

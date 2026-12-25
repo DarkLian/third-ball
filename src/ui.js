@@ -161,7 +161,7 @@ export class UI {
   open(id, from) { this.from = from; $('#' + id).hidden = false; $('#' + id + ' .close').focus({ preventScroll: true }); }
   closeTop() { for (const id of ['controls', 'settings']) if (!$('#' + id).hidden) { $('#' + id).hidden = true; this.from?.focus(); return true; } return false; }
 
-  begin(w, kind) { this.kind = kind; this.w = w; if (w.names) this.paintCams(); this.names(w); if (w.drill) this.showPicks(7); $('#shot').textContent = ''; this.hint(''); this.hideMsg(); this.score(w); }
+  begin(w, kind) { this.kind = kind; this.w = w; if (w.names) this.paintCams(); this.names(w); if (w.drill) this.showPicks(7); $('#shot').textContent = ''; this.touch(''); this.hint(''); this.hideMsg(); this.score(w); }
   /** Practice counts what goes in and what does not. In a rally that is points. */
   names(w) { const own = w.solo || w.still; $('#n1').textContent = own ? t('Missed') : this.who(w, 1); $('#n0').firstChild.data = own ? t('In') : this.who(w, 0); $('#board').classList.toggle('solo', own); }
   score(w) {
@@ -177,10 +177,12 @@ export class UI {
   hideMsg() { $('#msg').classList.remove('on'); this.msgT = 0; }
   hint(s) { if (!this.s.tips) s = ''; if (s !== this.hintText) { this.hintText = s; $('#hint').textContent = s; } }
   shot(e) {
-    const rps = Math.round(e.spin), k = this.who(this.w, e.side);
+    const rps = Math.round(e.spin), k = this.who(this.w, e.side); this.touch(e.touch);
     if (e.trick) { $('#shot').textContent = k + ': ' + t(TRICKS[e.trick]); return; }
     $('#shot').textContent = rps < 12 ? t('{0}: {1} km/h', k, kmh(e.speed)) : t('{0}: {1} km/h, {2} rev/s {3}', k, kmh(e.speed), rps, t(e.kindOut));
   }
+  /** How well you met the ball, after its speed and spin: 'centre', 'off', 'early', 'late' or nothing to say. */
+  touch(k) { const e = $('#touch'); e.dataset.k = k || ''; e.textContent = k === 'centre' ? t('clean hit') : k === 'off' ? t('off-centre') : k === 'early' ? t('early') : k === 'late' ? t('late') : ''; }
   count(s) { if (this.ct !== s) { this.ct = s; $('#count').textContent = s; } }
   setSpin(k) { if (k !== this.spin) { this.spin = k; document.querySelectorAll('#spins [data-k]').forEach(e => e.classList.toggle('on', +e.dataset.k === k)); } }
   fps(s) { $('#fps').textContent = s; }

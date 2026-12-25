@@ -39,6 +39,7 @@ const FORE = { near: 0.08, yaw: 0.76, line: 0.5, least: 0.45, most: 0.9 }, BACK 
 // a short ball: you bend forward over the end of the table and reach for it, facing it. in, down: how far your head comes, in metres, square: how much less you turn side-on
 const SHORT = { in: 0.24, down: 0.1, square: 0.7 };
 const WATCH = { part: 0.4, side: 0.11, up: 0.08, rate: 7 };
+const JOLT = { t: 0.04, tip: 0.008, back: 0.012, from: 5, full: 16 };      // a hard hit goes through you: seconds until it is at its most, how far your view tips up, in radians, and goes back, in metres, and the racket speeds between which it grows. Not in the steady view
 const FOLLOW = 0.45;               // how much of the way your gaze goes after the ball. The rest is what the eye does by itself
 
 export class CameraRig {
@@ -94,7 +95,9 @@ export class CameraRig {
         X += (ex - X) * k; Y += (ey - Y) * k; Z += (ez - Z) * k; T += (this.sy - T) * k; P += (this.sp - P) * k;
       } else { this.sy = EDGE.yaw * p.hand; this.syv = 0; this.sup = this.supv = this.rnd = this.rndv = 0; } }
     B.edge = clamp(this.sw, 0, 1) * (1 - far);
-    this.gaze = T; const cq = Math.cos(P); cam.position.set(X, Y, Z); (B.eye ||= cam.position.clone()).copy(cam.position); B.cam = CameraRig.far < 0.05 ? cam : null; B.afar = !B.cam;
+    this.gaze = T; cam.position.set(X, Y, Z); (B.eye ||= cam.position.clone()).copy(cam.position);
+    if (!CameraRig.steady && !p.waiting && far < 1) { const u = p.anim.t / JOLT.t, j = u < 9 ? u * u * Math.exp(2 - 2 * u) * clamp((p.last.S - JOLT.from) / (JOLT.full - JOLT.from), 0, 1) * (1 - far) : 0; P -= JOLT.tip * j; Z += JOLT.back * j; cam.position.z = Z; }
+    const cq = Math.cos(P); B.cam = CameraRig.far < 0.05 ? cam : null; B.afar = !B.cam;
     cam.lookAt(X + Math.sin(T) * cq, Y - Math.sin(P), Z - Math.cos(T) * cq); cam.rotateZ((B.roll - TILT * B.sink * p.hand * (p.fh ? 1 : -0.6)) * live);
   }
 }

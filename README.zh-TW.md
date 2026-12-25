@@ -134,6 +134,7 @@ node build.mjs https://darklian.github.io/third-ball/
 | 短球時上身探到球桌上方 | `node test/short.mjs` |
 | 遠台球、高吊球和特技球 | `node test/longshots.mjs`<br>`node test/faraway.mjs`<br>`node test/tricks.mjs` |
 | 強烈旋轉，以及每次擊球只有一個聲音 | `node test/heavy.mjs` |
+| 推得更用力，球不會明顯變弱；擊球後的提示正確 | `node test/harder.mjs` |
 | 旋轉和你看到的揮拍一致 | `node test/seenspin.mjs` |
 | 可以選的來球，以及慢動作揮拍 | `node test/feeds.mjs` |
 | 聲音，也能輸出成 wav 檔 | `node test/sound.test.mjs <資料夾>` |

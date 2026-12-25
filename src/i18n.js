@@ -64,6 +64,7 @@ const ZH = {
   'Easy ball': '輕鬆的球', 'Topspin loop': '上旋弧圈球', 'Backspin push': '下旋搓球', 'Smash': '殺球', 'High ball': '半高球', 'Lob': '高吊球', 'Drop shot': '近網短球', 'A mix of all': '全部混合',
   // on court
   'Left button': '左鍵', 'Right button': '右鍵', 'Topspin': '上旋', 'Flat': '平擊', 'Backspin': '下旋', 'Hold Q': '按住 Q', 'Hold E': '按住 E', 'Left sidespin': '左側旋', 'Right sidespin': '右側旋',
+  'clean hit': '正中', 'off-centre': '偏拍', 'early': '太早', 'late': '太晚',
   'You': '你', 'Ready': '準備', 'Practice': '練習', 'Deuce': '平分', 'Match point': '賽末點', 'Game point': '局點', 'Match point {0}': '{0} 賽末點', 'Game point {0}': '{0} 局點',
   '{0}: {1} km/h': '{0}：{1} km/h', '{0}: {1} km/h, {2} rev/s {3}': '{0}：{1} km/h，{3}每秒 {2} 轉', 'topspin': '上旋', 'backspin': '下旋', 'sidespin': '側旋', 'left sidespin': '左側旋', 'right sidespin': '右側旋', 'left side-topspin': '左側上旋', 'right side-topspin': '右側上旋', 'left side-backspin': '左側下旋', 'right side-backspin': '右側下旋',
   'Your serve. WASD to choose your place, R for forehand or backhand. Press Space to toss, then swing as the ball falls.': '輪到你發球。用 WASD 選位置，按 R 切換正手或反手。按空白鍵拋球，球落下時揮拍。',
