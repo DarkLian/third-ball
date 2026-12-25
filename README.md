@@ -41,6 +41,7 @@ node build.mjs https://darklian.github.io/third-ball/
 - `src/physics.js`: ball flight (drag, Magnus), table, net, floor and rubber contact, 1 ms swept steps
 - `src/solver.js`: finds the blade angle for a swing; it never touches the ball
 - `src/player.js`: mouse and keyboard to racket. Assist levels are the `ASSISTS` table
+  - W and S belong to the stroke when pressed while the ball comes (`MEANT`: fast and deep, or soft and short), and walk when pressed at any other time
   - Sideways it has two parts: `feet` (body, view and racket together, automatic) and `arm_` (the racket from the body, only the mouse)
 - `src/ai.js`: the seven robots. Skill is the `ROBOTS` table
 - `src/feeds.js`: Practice returns: the balls you can choose (`FEEDS`), the places (`PLACES`), and how each ball is worked out. Add a row to `FEEDS` for another ball, with a key for it in `src/ui.js`
@@ -133,6 +134,7 @@ node build.mjs https://darklian.github.io/third-ball/
 | Long shots, lobs and trick shots | `node test/longshots.mjs`<br>`node test/faraway.mjs`<br>`node test/tricks.mjs` |
 | Heavy spin, and one sound for each hit | `node test/heavy.mjs` |
 | A harder push is never a much weaker ball, and the word on each hit | `node test/harder.mjs` |
+| Every stroke of the game can be played, and W and S as part of it | `node test/strokes.mjs` |
 | The spin is that of the swing you see | `node test/seenspin.mjs` |
 | The balls you can choose, and your swing in slow motion | `node test/feeds.mjs` |
 | Sounds, also as wav files | `node test/sound.test.mjs <folder>` |

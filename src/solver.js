@@ -230,13 +230,37 @@ export function solveLob(ball, w, dir, tx, rise, out) {
 
 /** A cut under the ball with the blade laid open, as thin as it can be: of all the ways to put it there, the one with the most backspin. False if this ball cannot be played like that. */
 export function solveCut(ball, w, dir, S, beta, side, tx, tp, minMargin, out, off = 0) {
-  const alpha = Math.atan2(tx - ball.x, tp - ball.z * dir); offBlade = off;      // off: this far from the middle of the blade
+  const alpha = Math.atan2(tx - ball.x, tp - ball.z * dir), high = 0.15 + 0.12 * Math.max(0, -ball.z * dir - 1.8); offBlade = off;      // off: this far from the middle of the blade. high: over the net without counting against it, more from far back
   const ok = hunt(ball, w, dir, v => { for (const s of [S, ...RUNGS.filter(r => r < S * 0.97)]) for (const b of [0, -0.25, 0.25]) for (let th = 0; th <= 1.25; th += 0.07) v(s, beta + b, side, th, alpha - side * 0.18, alpha); },
-    () => (tb.vz * dir <= 0.05 || fl.up || fl.p < 0.15 || fl.p > HALF_L - 0.06 || fl.margin < 0.012 ? Infinity : Math.abs(fl.p - tp) * 4 + Math.max(0, minMargin - fl.margin) * 30 + Math.max(0, fl.margin - 0.15) * 7 + fl.t * 0.6 + dir * tb.wx / CUT + 4), 8, out, tx, 3);
+    () => (tb.vz * dir <= 0.05 || fl.up || fl.p < 0.15 || fl.p > HALF_L - 0.06 || fl.margin < 0.012 ? Infinity : Math.abs(fl.p - tp) * 4 + Math.max(0, minMargin - fl.margin) * 30 + Math.max(0, fl.margin - high) * 7 + fl.t * 0.6 + dir * tb.wx / CUT + 4), 8, out, tx, 3);
   offBlade = 0; return ok;
 }
 const RUNGS = [2.6, 3.2, 4, 5, 6.2, 7.6];      // the slower swings tried as well, in m/s. Always the same ones: whatever a softer push finds, a harder one finds too
 const CUT = 220;                  // how much backspin, in radians a second, is worth 25 cm of depth
+
+/**
+ * Pressed forward: low over the net, fast and deep. paths: the ways up the arm may go. spin: how much topspin, or below 0 backspin, counts beside getting there soon.
+ * Of all the swings up to S the best one. False if there is none.
+ */
+export function solvePress(ball, w, dir, S, paths, side, tx, tp, spin, out, off = 0) {
+  const alpha = Math.atan2(tx - ball.x, tp - ball.z * dir), swings = [S, ...PRESS.filter(r => r < S * 0.98).slice(-6)]; offBlade = off;
+  const ok = hunt(ball, w, dir, v => { for (const s of swings) for (const b of paths) for (let th = -0.9; th <= 1.1; th += 0.045) v(s, b, side, th, alpha - side * 0.18, alpha); },
+    () => (tb.vz * dir <= 0.05 || fl.up || fl.p < 0.3 || fl.p > HALF_L - 0.05 || fl.margin < 0.012 ? Infinity : Math.abs(fl.p - tp) * 1.5 + fl.t * 5 - dir * tb.wx * spin / CUT), 8, out, tx, 4);
+  offBlade = 0; return ok;
+}
+const PRESS = Array.from({ length: 20 }, (_, i) => 1.8 * 1.13 ** i);      // always the same ones, as for a cut
+
+/**
+ * Taken short: a soft touch that drops just behind the net and dies there. paths as above. spin: how much topspin, or below 0 backspin, counts for it.
+ * False if there is none.
+ */
+export function solveShort(ball, w, dir, S, paths, side, tx, tp, spin, out, off = 0) {
+  const alpha = Math.atan2(tx - ball.x, tp - ball.z * dir); offBlade = off;
+  const ok = hunt(ball, w, dir, v => { for (const s of [S, ...SOFT.filter(r => r < S * 0.95)]) for (const b of paths) for (let th = -0.9; th <= 1.25; th += 0.07) v(s, b, side, th, alpha - side * 0.18, alpha); },
+    () => (tb.vz * dir <= 0.05 || fl.up || fl.p < 0.1 || fl.p > 0.95 || fl.margin < 0.012 ? Infinity : Math.abs(fl.p - tp) * 6 + (spin > 0 ? 0 : tb.vz * dir * 0.35) + Math.max(0, fl.margin - 0.12) * 5 - dir * tb.wx * spin / CUT + 3), 9, out, tx, 3);
+  offBlade = 0; return ok;
+}
+const SOFT = [0.4, 0.9, 1.5, 2.2, 3.2, 4.6, 6.6];
 
 /** From far out wide: past the outside of the net post and curling back onto the table. */
 export function solveAround(ball, w, dir, out) {

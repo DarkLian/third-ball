@@ -213,7 +213,7 @@ function frame(ts) {
     if (resumeIn > 0) { resumeIn -= dt; ui.count(resumeIn > 0 ? t('Ready') : ''); mx = my = 0; }
     else { dts = dt * settings.speed; advance(dts, settings.speed); }
   } else if (mode === 'menu') { dts = dt; advance(dts, 1); }
-  ui.tick(dt); if (mode === 'play') ui.setHand(world.player.fh);
+  ui.tick(dt); if (mode === 'play') { ui.setHand(world.player.fh); ui.setMeant(world.player.meant); }
   view.draw(dt, dts, mode === 'play' || mode === 'watch' || mode === 'menu' ? acc : 0, world, settings);
   F.cpu[i] = performance.now() - t0;
 }

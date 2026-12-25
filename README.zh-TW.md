@@ -43,6 +43,7 @@ node build.mjs https://darklian.github.io/third-ball/
 - `src/physics.js`：球的飛行（空氣阻力、馬格努斯效應），以及球與球桌、球網、地板、膠皮的碰撞，每 1 毫秒計算一次，並檢查途中的碰撞
 - `src/solver.js`：算出揮拍時的拍面角度，不會直接動到球
 - `src/player.js`：把滑鼠和鍵盤的操作變成球拍動作。輔助程度在 `ASSISTS` 表
+  - 來球時才按下的 W 和 S 屬於這一拍（`MEANT`：往前壓，或收短），其他時候按下則是走位
   - 左右移動分成兩部分：`feet`（身體、視角和球拍一起移動，自動）和 `arm_`（球拍相對於身體的位置，只由滑鼠控制）
 - `src/ai.js`：七個機器人對手，實力在 `ROBOTS` 表
 - `src/feeds.js`：「練習接球」可以選的來球（`FEEDS`）、落點（`PLACES`），以及每一球的算法。想增加來球，就在 `FEEDS` 加一列，並在 `src/ui.js` 設定按鍵
@@ -135,6 +136,7 @@ node build.mjs https://darklian.github.io/third-ball/
 | 遠台球、高吊球和特技球 | `node test/longshots.mjs`<br>`node test/faraway.mjs`<br>`node test/tricks.mjs` |
 | 強烈旋轉，以及每次擊球只有一個聲音 | `node test/heavy.mjs` |
 | 推得更用力，球不會明顯變弱；擊球後的提示正確 | `node test/harder.mjs` |
+| 各種打法都打得出來，以及擊球時的 W 和 S | `node test/strokes.mjs` |
 | 旋轉和你看到的揮拍一致 | `node test/seenspin.mjs` |
 | 可以選的來球，以及慢動作揮拍 | `node test/feeds.mjs` |
 | 聲音，也能輸出成 wav 檔 | `node test/sound.test.mjs <資料夾>` |

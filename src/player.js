@@ -2,7 +2,7 @@
 // follows the ball by itself.
 // Swing speed = power, swing direction = aim, mouse buttons = brush. Nothing about a shot is random.
 import { TR_DT, racketHit, TABLE_Y, makeBall, copyBall } from './physics.js';
-import { solveStroke, feasibleStroke, hardestStroke, solveServe, solveLob, solveCut, makeShot, lands } from './solver.js';
+import { solveStroke, feasibleStroke, hardestStroke, solveServe, solveLob, solveCut, solvePress, solveShort, makeShot, lands } from './solver.js';
 import { chooseStrike, makeStrike, window as legalWindow } from './strike.js';
 
 const D = Math.PI / 180;
@@ -19,12 +19,12 @@ export const COUNT_M = 0.0013;     // metres per mouse count at sensitivity 1
 export const ASSISTS = {
   // reach: how far off-centre the ball can be and still be hit. spinRead: how much of the incoming spin your wrist
   // early: a swing this many seconds before the ball still has all its power when the ball is there. late: a swing this long after the ball has touched a still paddle still carries it on.
-  // compensates by itself. governor: how much of an over-hit is held back. memory: how long a swing stays "live".
-  casual:   { reach: 0.20, spinRead: 0.98, governor: 1.0, sure: 9, punch: true, maxTx: 0.62, memory: 0.13, early: 0.3, late: 0.12, twist: 0.0, lateToss: true,
+  // compensates by itself. press: this near the middle of the blade a stroke pressed forward with W is safe. Further out it goes wrong sooner than any other. governor: how much of an over-hit is held back. memory: how long a swing stays "live".
+  casual:   { reach: 0.20, press: 0.03, spinRead: 0.98, governor: 1.0, sure: 9, punch: true, maxTx: 0.62, memory: 0.13, early: 0.3, late: 0.12, twist: 0.0, lateToss: true,
               track: 1, slackY: 0.22, reachY: 0.2, armF: 1.05, armB: 0.42, stepV: 4.8, giveGround: 0.6, carryV: 4.8, serveRisk: 0, serveEarly: 0.3 },
-  standard: { reach: 0.15, sure: 0.055, spinRead: 0.98, governor: 0.98, punch: true, maxTx: 0.72, memory: 0.085, early: 0.2, late: 0.08, twist: 0.03, lateToss: true,
+  standard: { reach: 0.15, press: 0.03, sure: 0.055, spinRead: 0.98, governor: 0.98, punch: true, maxTx: 0.72, memory: 0.085, early: 0.2, late: 0.08, twist: 0.03, lateToss: true,
               track: 0.92, slackY: 0.065, reachY: 0.15, armF: 1, armB: 0.42, stepV: 4.4, giveGround: 0.48, carryV: 4, serveRisk: 0.6, serveEarly: 0.25 },
-  sim:      { reach: 0.11, sure: 0, spinRead: 0.94, governor: 0.9, punch: false, maxTx: 0.82, memory: 0.055, early: 0, late: 0, twist: 0.06, lateToss: false,
+  sim:      { reach: 0.11, press: 0, sure: 0, spinRead: 0.94, governor: 0.9, punch: false, maxTx: 0.82, memory: 0.055, early: 0, late: 0, twist: 0.06, lateToss: false,
               track: 0.75, slackY: 0.04, reachY: 0.12, armF: 0.92, armB: 0.4, stepV: 4, giveGround: 0.3, carryV: 3, serveRisk: 1, serveEarly: 0.2 },
 };
 
@@ -81,6 +81,9 @@ const BLOCK = 20;                  // steps of 4 ms: this long before a high bal
 // How well you met the ball, for the word on the screen. off: this far from the middle of the blade, in metres, and it is no longer a clean hit, centre: this near and it is a perfect one. early: your push was at its fastest this many seconds before the hit
 const TOUCH = { off: 0.055, centre: 0.03, early: 0.1 };
 const HARD = 9;                      // m/s: a swing at least this hard that does not get the ball over was too hard, not too soft
+// W and S as part of the stroke. press: how far up the arm goes, in radians, for each button, with an easy ball and with full backspin, how deep it goes, and how much of the caution over the table is left. wild: how many times worse a hit off the middle is.
+// short: the same for a soft one.
+const MEANT = { press: { top: [0.42, 0.72], flat: [0.1, 0.3], back: [-0.2, -0.1], spin: { top: 0.15, flat: 0, back: -0.5 }, deep: 1.2, near: 0.4, S: 7.5, wild: 2 }, short: { top: [0.6, 0.8, 1], flat: [-0.4, 0, 0.5, 0.9], back: [-0.6, -0.2, 0.3, 0.8], deep: [0.3, 0.62], loop: [0.45, 0.72], S: [2.4, 5], from: 2.1 } };
 const SHORT = { top: 0.45, flat: 0.5, back: 0.25 };      // how much less you can swing at a ball right over the table
 const REACH_FROM = 0.34;            // seconds before the hit: a ball a little beside your paddle, which still counts, your arm reaches for from here on, so that you see it go
 const SMASH = 0.055;                 // seconds from the start of your push to the hit on a high ball
@@ -104,7 +107,9 @@ export class Player {
     // the stroke that is about to be played, worked out just before the hit, so the racket you see is the one that hits the ball
     this.pre = { on: false, serve: false, at: 0, m: 0, key: 0, nx: 0, ny: 0, nz: -1, vx: 0, vy: 0, vz: 0 }; this.preShot = makeShot(); this.pb = makeBall();
     this.serveAt = { x: 0, f: 0, off: 0, ok: true }; this.missed = null; this.laidBy = 0; this.handX = this.handF = 0; this.serveWait = 0.1;              // seconds from your push to the hit, on your last serve
-    this.how = { kind: 'flat', u: 0, side: 0, asked: 'ok', lob: false, twist: 0, slack: 0 };
+    this.role = { fwd: false, back: false }; this.down = { fwd: 0, back: 0 };
+    this.meant = 0;                // W and S as part of this stroke: 1 pressed forward, -1 taken short
+    this.how = { kind: 'flat', u: 0, side: 0, asked: 'ok', lob: false, twist: 0, slack: 0, meant: 0 };
     this.last = { kind: 'flat', S: 0, status: 'ok', off: 0, power: 0, early: 0, touch: '' };
     this.anim = { t: 9, nx: 0, ny: 0, nz: -1, vx: 0, vy: 0, vz: 0, hx: 0, hy: 0, hz: 0, fh: true };
     // where and when the racket will meet the ball, if it will: what you see always goes through this point
@@ -236,6 +241,7 @@ export class Player {
 
     // --- swing measurement (independent of the cursor sensitivity so power stays consistent) ---
     const ps = (this.s.power / this.s.sens) * this.timeScale;
+    this.meaning(serving);
     const real = dt / this.timeScale, a = 1 - Math.exp(-real / 0.014), a2 = 1 - Math.exp(-real / 0.03);      // your hand does not slow down with the game: the same push is the same swing in slow motion
     this.vx += ((dmx * ps) / dt - this.vx) * a;
     this.vf += ((dmf * ps) / dt - this.vf) * a;
@@ -279,7 +285,7 @@ export class Player {
     this.x = clamp(this.tx, -REACH_X, REACH_X);
 
     // --- depth: footwork sets the base, the mouse swings through it and the arm recovers by itself ---
-    const pref = k.back - k.fwd;
+    const pref = (this.role.back ? 0 : k.back) - (this.role.fwd ? 0 : k.fwd);
     // W and S walk in and back. Let go and you drift back to your place, but not while a ball is coming
     { const t = pref * (pref > 0 ? 2.3 : 1.8), a = 22 * dt; this.wzV += clamp(t - this.wzV, -a, a); this.walkZ = serving ? 0 : clamp(this.walkZ + this.wzV * dt, -0.55, 1.7);
       if (!pref && this.planT < 0) this.walkZ *= Math.exp(-dt / 0.9); }
@@ -351,7 +357,7 @@ export class Player {
   /** What you are about to hit, from the ball as it will be at the strike point, your button and how hard you push. */
   foresee(time) {
     const s = this.strike, P = this.pre; if (!s.valid || !this.decided || !this.tr) { P.on = false; return; }
-    const left = s.t - time, m = Math.max(this.pf, left > 0.06 ? this.usual : this.usual * 0.35), key = this.spinBtn * 8 + (this.fh ? 4 : 0) + this.brushing + 1;
+    const left = s.t - time, m = Math.max(this.pf, left > 0.06 ? this.usual : this.usual * 0.35), key = this.spinBtn * 8 + (this.fh ? 4 : 0) + this.brushing + 1 + this.meant * 32;
     if (left > 0.26 || left < 0.012) return;
     if (P.on && P.key === key && (time - P.at < 0.03 || (Math.abs(P.m - m) < 0.5 && Math.abs(P.y - s.y) < 0.03))) return;
     const sh = this.preShot; this.plan(this.tr.at(s.i, this.pb), 0, m, sh); this.show(sh, sh.ph); P.serve = false; P.at = time; P.m = m; P.key = key; P.y = s.y;
@@ -519,6 +525,13 @@ export class Player {
     if (kind === 'flat' && this.keys.back && ball.z > 2.1 && m < 1.7 && solveLob(ball, w, -1, clamp(goal, -0.45, 0.45), 0.9 + Math.min(0.6, (ball.z - 2.1) * 0.5), sh)) {
       H.asked = sh.status = 'ok'; H.lob = true; H.twist = 0; H.slack = Math.abs(off) * 0.5; return;
     }
+    H.meant = 0;
+    if (this.meant && !this.hi && (this.meant > 0 || ball.z < MEANT.short.from)) {
+      const slack = Math.abs(steady) * (this.s.assist === 'casual' ? 0.4 : 1) * (this.meant > 0 ? MEANT.press.wild : 1), sure = this.meant > 0 ? A.press : A.sure;
+      const met = Math.abs(off) < sure; if (met) { w.x = ball.wx; w.y = ball.wy; w.z = ball.wz; }      // near the middle of the blade the wrist gets it right
+      if (this.mean(ball, kind, u, near, side, goal * (met ? 0.97 : 1), sh, met ? slack : 0) && !(met && lands(ball, -1, sh, sh.ph, slack))) { H.meant = this.meant; H.asked = 'ok'; H.twist = -A.twist * Math.sign(off) * Math.min(2, (steady / 0.08) ** 2); H.slack = slack; return; }
+      w.x = ball.wx * A.spinRead; w.y = ball.wy * A.spinRead; w.z = ball.wz * A.spinRead;
+    }
     // backspin: the blade laid open under the ball and brushed thin, whenever this ball lets you
     // against topspin you chop steeper down the back of the ball, the more spin the steeper: only so does it not jump up off the blade. Without a push it is a block
     const cuts = kind === 'back' && !this.hi, heavy = m > 0.5 ? clamp(ball.wx / 400, 0, 1.2) : 0, over = mm + CLEAR * heavy, down = beta - CHOP * heavy, deep = Math.min(1.05, tp + 0.25 * heavy);
@@ -547,12 +560,28 @@ export class Player {
       if (!cut) for (let i = 0, S = Math.min(sh.S, S0) || S0; i < 4; i++, S = Math.max(1.3, S * 0.75)) { feasibleStroke(ball, w, -1, S, beta, side * (1 - i * 0.25), goal * 0.9, 0.9 - i * 0.03, mm + 0.02, 1, sm, this.tmp, true); if (!lands(ball, -1, this.tmp, this.tmp.ph, slack)) { Object.assign(sh, this.tmp); break; } }
     }
   }
+  /** W and S: pressed while a ball is on its way to you they belong to the stroke, until you let go. Pressed at any other time they walk. With automatic footwork only: without it you need them to walk. */
+  meaning(serving) {
+    const k = this.keys, coming = this.s.autoFoot && !serving && this.planT >= 0;
+    for (const i of ['fwd', 'back']) { if (k[i] && !this.down[i]) this.role[i] = coming; else if (!k[i]) this.role[i] = false; this.down[i] = k[i]; }
+    this.meant = (this.role.fwd ? 1 : 0) - (this.role.back ? 1 : 0);
+  }
+  /** The stroke with W or S in it: pressed forward, or taken short. False if this ball cannot be played like that, and then it is an ordinary stroke. */
+  mean(ball, kind, u, near, side, goal, sh, off) {
+    const w = this.w, under = clamp(-ball.wx / 200, 0, 1), sm = S_MAX[kind] * this.gift.power;
+    if (this.meant > 0) {
+      const M = MEANT.press, up = lerp(M[kind][0], M[kind][1], under), S = kind === 'back' ? lerp(3.2, M.S, u) : 1.3 + (sm * (1 - near * SHORT[kind] * M.near) - 1.3) * u;
+      return solvePress(ball, w, -1, S, kind === 'back' ? [up, up + 0.25, up - 0.25] : [up, up - 0.14, up + 0.14], side * lerp(1, 0.5, near), goal, M.deep, M.spin[kind] + (kind === 'top' ? 0.3 * near : 0), sh, off);
+    }
+    const M = MEANT.short, loop = kind === 'top', [a, b] = loop ? M.loop : M.deep, S = loop ? 1.3 + (sm * (1 - near * SHORT.top) * 0.75 - 1.3) * u : lerp(M.S[0], M.S[1], u);
+    return solveShort(ball, w, -1, S, M[kind], side, goal, lerp(a, b, u), loop ? 1.2 : kind === 'back' ? -1 : 0, sh, off);
+  }
   /** Resolve contact. ball sits at the contact point. off: signed distance from blade centre. */
   strikeBall(ball, off) {
     const sh = this.shot, H = this.how, L = this.last, m = this.pf; this.plan(ball, off, m, sh);
     L.early = this.peak > 0.9 && !this.hi ? this.now - this.peakT : 0; L.touch = Math.abs(off) > TOUCH.off ? 'off' : L.early > TOUCH.early ? 'early' : Math.abs(off) <= TOUCH.centre ? 'centre' : '';
     this.apply(ball, sh, sh.ph + H.twist, H.slack);
-    L.serve = false; L.kind = H.kind; L.S = sh.S; L.status = sh.status; L.asked = H.asked; L.off = off; L.power = H.u; L.swing = m; L.side = H.side; L.lob = H.lob;
+    L.serve = false; L.kind = H.kind; L.S = sh.S; L.status = sh.status; L.asked = H.asked; L.off = off; L.power = H.u; L.swing = m; L.side = H.side; L.lob = H.lob; L.meant = H.meant;
     this.usual += (clamp(m, 0.6, 6) - this.usual) * 0.3; this.pf *= 0.3;
     this.clearPlan();
   }
