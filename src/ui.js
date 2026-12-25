@@ -6,8 +6,8 @@ const $ = s => document.querySelector(s);
 const kmh = v => Math.round(v * 3.6);
 
 export const DEFAULTS = {
-  lang: '', robot: 0, bestOf: 3, assist: 'casual', sens: 1, power: 1, speed: 1, leftHanded: false, autoFoot: true, showArm: true, eyes: 1.48, steady: false, watch: false, blackForehand: true,
-  feedBall: 'easy', feedPlace: 2, feedPace: 1, feedOn: false, guide: true, tips: true, spinColor: true, volume: 0.8, crowd: 0.5, quality: 1, autoQuality: true, showFps: false, cam: 'tv', rival: -1,
+  lang: '', robot: 0, bestOf: 3, assist: 'casual', sens: 1, power: 1, speed: 1, leftHanded: false, autoFoot: true, showArm: true, eyes: 1.48, steady: true, watch: false, blackForehand: true,
+  feedBall: 'easy', feedPlace: 2, feedPace: 1, feedOn: false, guide: true, tips: true, spinColor: false, volume: 0.8, crowd: 0.5, quality: 1, autoQuality: true, showFps: false, cam: 'tv', rival: -1,
 };
 const KEY = 'third-ball-settings';
 export function loadSettings() {
