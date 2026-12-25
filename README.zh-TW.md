@@ -91,6 +91,7 @@ node build.mjs https://darklian.github.io/third-ball/
 | 手腕感受到的球拍重量 | `node test/wrist.mjs` |
 | 全身如何帶動揮拍 | `node test/alive.mjs` |
 | 每次揮拍時的上半身 | `node test/torso.mjs` |
+| 每一次揮拍擊球後都會順暢帶完，不會停頓或跳動 | `node test/arc.mjs` |
 | 正手和反手各自的站位、視線和伸手距離 | `node test/common.mjs` |
 | 你的球拍，以及從哪一側發球 | `node test/own.mjs` |
 | 用按鍵走動 | `node test/walk.mjs` |

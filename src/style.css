@@ -36,6 +36,7 @@ button:focus-visible,input:focus-visible,[role=radio]:focus-visible{outline:2px 
 .card.wide{width:min(620px,100%)}
 .t{font-size:28px;color:var(--txt);font-weight:700;margin-bottom:4px}
 .keys p{display:grid;grid-template-columns:190px 1fr;gap:14px;padding:7px 0;border-top:1px solid var(--line);font-size:15px}
+.keys p>span{grid-column:-2/-1}
 .keys p:has(kbd+kbd){grid-template-columns:auto auto 1fr}
 .keys p:has(kbd+kbd) kbd:nth-of-type(2){margin-right:calc(190px - 2*52px - 14px)}
 .keys p:has(kbd+kbd) kbd{width:52px;text-align:center}
@@ -67,7 +68,7 @@ em{font-style:normal;font-weight:600}em.o{color:var(--ball)}em.b{color:var(--blu
 #bottom{position:absolute;left:0;right:0;bottom:22px;text-align:center;display:grid;gap:6px;justify-items:center;text-shadow:0 1px 8px rgba(0,0,0,.9)}
 #hint{font-size:17px}#hint:not(:empty){background:var(--panel);padding:6px 16px;border-radius:6px}
 #shot{font-size:16px;color:#dfe6e8;min-height:23px;font-variant-numeric:tabular-nums}
-#spins{position:absolute;right:20px;bottom:20px;display:grid;gap:3px;text-align:right;font-size:14px;color:var(--dim)}
+#spins{position:absolute;right:20px;top:46px;display:grid;gap:3px;text-align:right;font-size:14px;color:var(--dim)}
 #spins span{padding:3px 10px;border-radius:4px;background:rgba(13,19,23,.55)}#spins b{color:var(--txt);font-weight:600;margin-left:6px}
 #spins .on{background:var(--txt);color:#46525a}#spins .on b{color:var(--ink)}
 #cams{position:absolute;right:20px;bottom:20px;display:grid;gap:4px;justify-items:end;font-size:14px;color:var(--dim);pointer-events:auto}#cams[hidden],#spins[hidden]{display:none}#cams p{margin:4px 0 0;max-width:270px;text-align:right;font-size:13px;text-shadow:0 1px 6px #000}

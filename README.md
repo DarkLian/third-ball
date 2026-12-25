@@ -89,6 +89,7 @@ node build.mjs https://darklian.github.io/third-ball/
 | The weight of the paddle in your wrist | `node test/wrist.mjs` |
 | How the whole body goes into a stroke | `node test/alive.mjs` |
 | The upper body with every swing | `node test/torso.mjs` |
+| Every swing runs on after the ball, and never stops or skips | `node test/arc.mjs` |
 | Where you stand, look and reach for each side | `node test/common.mjs` |
 | Your own racket and serve sides | `node test/own.mjs` |
 | Walking with the keys | `node test/walk.mjs` |

@@ -35,7 +35,7 @@ const easeOut = v => 1 - (1 - v) * (1 - v);
 const sm = v => { v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); };
 
 const LEVEL = 0.75;                // the same for up and down: drawn back near your eyes the paddle would look far below the ball. Not all of the way, or it hides the ball
-const DRAWN = 0.5;                 // see seen()
+const DRAWN = { fh: 0.75, bh: 0.5 };      // see seen(). A forehand is drawn back out to the side, where the picture is widest: more of that has to go, or the paddle you line up with the ring is not where it counts. Not over the table, where the arm has no room
 const COCKED = 0.72;               // how far back the racket waits under a high ball, 1 a full back swing
 const CARRIED = 0.2;               // for so long after the hit the swing is drawn just as it goes, then the paddle comes back to where your hand aims
 const REACHES = 0.7, GIVES = 0.22;  // from the shoulder to the middle of the blade, in metres, for an arm that is nearly straight, and how much of anything beyond that the trunk gives
@@ -96,7 +96,7 @@ export function aboveTable(p, ball) {
 }
 // The wrist is loose, and the paddle has weight: it trails the forearm into the ball, is square to it at the hit, whips on ahead of the forearm while the arm already slows down, and comes back.
 // In radians, for a soft and a hard stroke, and the seconds from the hit at which it is furthest
-const WHIP = { before: [0.12, 0.26], tb: 0.045, after: [0.36, 0.84], ta: 0.085, bh: 0.58, serve: 1 }, whip = (t, at) => (t / at) * Math.exp(1 - t / at);
+const WHIP = { before: [0.12, 0.26], tb: 0.045, after: [0.39, 0.92], ta: 0.085, bh: 0.58, serve: 1 }, whip = (t, at) => (t / at) * Math.exp(1 - t / at);
 const SWING = 0.17;                // seconds from the end of the wind-up to contact
 
 /** Move a pose toward a contact point, leaving up to 3 cm so an off-centre hit still looks off-centre. */
@@ -111,9 +111,9 @@ function reach(o, x, y, z, f) {
  */
 export class RacketPose {
   constructor(dir, own) {
-    this.dir = dir; this.own = own;
+    this.dir = dir; this.own = own; this.wide = DRAWN.fh;
     this.pos = new THREE.Vector3(0, 1, -dir * 1.8); this.q = new THREE.Quaternion();
-    this.follow = { w: 26, y: 1, z: 1.75, vy: 0, vz: 0, ty: 1, tz: 1.75 }; this.pushT = 0; this.pushIn = 0.05; this.pushGo = 1; this.shown = new THREE.Vector3(); this.free = 1; this.moved = new THREE.Vector3(); this.over = new THREE.Vector3(); this.goes = new THREE.Vector3(); this.lastHit = 9; this.cam = null; this.ahead = 0.35; this.seeW = 0; this.line = 0; this.held = new THREE.Vector3(); this.arc = new THREE.Vector3(); this.gone = 0; this.rise = 0; this.deep = 0.7; this.liveK = 0; this.aimY = 0; this.lift = 0; this.fore = 0; this.fh = true; this.prep = 0; this.s = 1; this.sx = this.sy = this.sz = 0; this.stroke = 0; this.t = 0; this.pv = 0; this.from = 0; this.B = { x: 0, y: 0, z: 0, turn: [90, 84, 20], lift: [0, 5, 30], roll: [0, 0, 0] }; this.hold = 0; this.floor = 0.85; this.holdY = 0; this.tossT = 0; this.lastY = 0; this.high = 0; this.W = blank(); this.K = blank(); this.raw = new THREE.Vector3(); this.err = new THREE.Vector3(); this.turn = 0; this.arm = { turn: { a: 20, v: 0 }, lift: { a: 26, v: 0 }, roll: { a: -20, v: 0 }, up: { a: 0, v: 0 }, out: { a: 0, v: 0 } }; this.load = 0; this.go = 0; this.turnT = -1; this.turn0 = 0; this.w0 = 0.55; this.path = new THREE.Vector3(0, 0, 1); this.pw = 0; this.S = 6; this.face = new THREE.Vector3(0, 0, -1); this.fw = 0; this.wind = 0; this.serve = own ? new OwnServe() : null; this.elbow = new THREE.Vector3(); this.elbowW = 0; this.lx = this.ly = this.lz = 0; this.ax = this.az = 0; this.flick = 0; this.wv = new THREE.Vector3();
+    this.follow = { w: 26, y: 1, z: 1.75, vy: 0, vz: 0, ty: 1, tz: 1.75 }; this.pushT = 0; this.pushIn = 0.05; this.pushGo = 1; this.shown = new THREE.Vector3(); this.free = 1; this.moved = new THREE.Vector3(); this.over = new THREE.Vector3(); this.goes = new THREE.Vector3(); this.lastHit = 9; this.cam = null; this.ahead = 0.35; this.seeW = 0; this.line = 0; this.held = new THREE.Vector3(); this.arc = new THREE.Vector3(); this.outward = new THREE.Vector3(); this.tight = 0; this.gone = 0; this.rise = 0; this.deep = 0.7; this.liveK = 0; this.aimY = 0; this.lift = 0; this.fore = 0; this.fh = true; this.prep = 0; this.s = 1; this.sx = this.sy = this.sz = 0; this.stroke = 0; this.t = 0; this.pv = 0; this.from = 0; this.B = { x: 0, y: 0, z: 0, turn: [90, 84, 20], lift: [0, 5, 30], roll: [0, 0, 0] }; this.hold = 0; this.floor = 0.85; this.holdY = 0; this.tossT = 0; this.lastY = 0; this.high = 0; this.W = blank(); this.K = blank(); this.raw = new THREE.Vector3(); this.err = new THREE.Vector3(); this.turn = 0; this.arm = { turn: { a: 20, v: 0 }, lift: { a: 26, v: 0 }, roll: { a: -20, v: 0 }, up: { a: 0, v: 0 }, out: { a: 0, v: 0 } }; this.load = 0; this.go = 0; this.turnT = -1; this.turn0 = 0; this.w0 = 0.55; this.path = new THREE.Vector3(0, 0, 1); this.pw = 0; this.S = 6; this.face = new THREE.Vector3(0, 0, -1); this.fw = 0; this.wind = 0; this.serve = own ? new OwnServe() : null; this.elbow = new THREE.Vector3(); this.elbowW = 0; this.lx = this.ly = this.lz = 0; this.ax = this.az = 0; this.flick = 0; this.wv = new THREE.Vector3();
   }
   /** One angle of the arm, moved like something with weight: it starts gently, never jumps and settles without swinging past. */
   ease(k, to, w, dt) { const o = this.arm[k], e = to - o.a, n = Math.ceil(dt / 0.004), h = dt / n; for (let i = 0; i < n; i++) { o.v += (w * w * (to - o.a) - 2 * w * o.v) * h; o.a += o.v * h; } return e; }
@@ -174,10 +174,11 @@ export class RacketPose {
       const S = Math.hypot(a.vx, a.vy, a.vz) || 1, big = (0.5 + 0.5 * Math.min(1, S / 9)) * (1 - 0.45 * sh), hs = Math.abs(ctl.last.side) > 0.4 ? Math.sign(ctl.last.side) * hand : 0, F = 0.21;
       const v = clamp01(a.t / F), f = v * (2 - v), rest = 1 - sm((a.t - F) / (0.7 - F)), K = strokeFor(this.K, ctl.last.kind, a.fh, hs, highness(a.hy)), T = K.to;
       const vf = a.vz * d, L = Math.hypot(a.vx, a.vy, vf) || 1;                // the arm always carries on forward too, even when the blade only brushes
-      // the paddle leaves the ball at the speed of the swing and only ever slows down from there, first the way it was going, then round and over into the finish: one arc, with the turn of the trunk behind it
-      if (a.t < this.lastHit) { this.arc.set(0, 0, 0); this.gone = 0; }
-      const far = Math.min(0.76, 0.24 + S * 0.047) * (a.fh ? 1 : 0.82) * (1 - 0.5 * sh), v0 = Math.min(9.5, Math.max(2.2, S * 0.85)), tau = far / v0, step = Math.min(dt, a.t), n = Math.max(1, Math.ceil(step / 0.002)), TL = Math.hypot(T[0], T[1], T[2]) || 1;
-      for (let i = 0; i < n; i++) { const t0 = a.t - step + (i + 0.5) * step / n, c = sm(t0 / (tau * 1.9)), qx = a.vx / L * hand * (1 - c) + T[0] / TL * c, qy = a.vy / L * (1 - c) + T[1] / TL * c, qz = vf / L * (1 - c) + T[2] / TL * c, ql = Math.hypot(qx, qy, qz) || 1, ds = v0 * Math.exp(-t0 / tau) * step / n; this.arc.x += qx / ql * ds; this.arc.y += qy / ql * ds; this.arc.z += qz / ql * ds; this.gone += ds / far; }
+      // the paddle leaves the ball at the speed of the swing and only ever slows down from there, first the way it was going, then round and over into the finish: one arc, with the turn of the trunk behind it.
+      // an arm at full stretch (outward: away from the shoulder, tight: how nearly) does not stop there: it goes on round the shoulder
+      if (a.t < this.lastHit) { this.arc.set(0, 0, 0); this.gone = 0; this.tight = 0; }
+      const far = Math.min(0.76, 0.24 + S * 0.047) * (a.fh ? 1 : 0.82) * (1 - (a.fh ? 0.5 : 0.2) * sh), v0 = Math.min(9.5, Math.max(2.2, S * 0.85)), tau = far / v0, step = Math.min(dt, a.t), n = Math.max(1, Math.ceil(step / 0.002)), TL = Math.hypot(T[0], T[1], T[2]) || 1;
+      for (let i = 0; i < n; i++) { const t0 = a.t - step + (i + 0.5) * step / n, c = sm(t0 / (tau * 1.9)), qx = a.vx / L * hand * (1 - c) + T[0] / TL * c, qy = a.vy / L * (1 - c) + T[1] / TL * c, qz = vf / L * (1 - c) + T[2] / TL * c, O = this.outward, u = Math.max(0, qx * O.x + qy * O.y + qz * O.z) * this.tight, wx = qx - O.x * u, wy = qy - O.y * u, wz = qz - O.z * u, ql = Math.hypot(wx, wy, wz) || 1, ds = v0 * Math.exp(-t0 / tau) * step / n; this.arc.x += wx / ql * ds; this.arc.y += wy / ql * ds; this.arc.z += wz / ql * ds; this.gone += ds / far; }
       ox += this.arc.x * rest; oy += this.arc.y * rest; oz += this.arc.z * rest;
       const end = f * (0.45 + 0.55 * big), W = rest * (1 - wind * (1 - sm((left - 0.1) / 0.2)));
       tn += (through(K.turn, end) - tn) * W; lf += (through(K.lift, end) - lf) * W; rl += (through(K.roll, end) - rl) * W;
@@ -198,7 +199,7 @@ export class RacketPose {
     if (ctl.after) this.lean(ctl.after.x + ctl.after.vx * dt - px, ctl.after.y - py, ctl.after.z + ctl.after.vz * dt - pz, 1, 1 - Math.exp(-dt / 0.018), dt * 8);
     else if (near > 0 && a.t > 0.1) this.lean(M.x - px, M.y - py, M.z - pz, near, 1 - Math.exp(-dt / Math.max(0.009, Math.min(0.035, M.in * 0.35))), dt * 9);
     else if (after && a.t < 0.012) this.lean(a.hx - px, a.hy - py, a.hz - pz, 1, 1 - Math.exp(-dt / 0.009), dt * 4);
-    else { const f = Math.exp(-dt * 9); this.sx *= f; this.sy *= f; this.sz *= f; }
+    else { const f = Math.exp(-dt * 9 * (after ? sm((a.t - 0.1) / 0.3) : 1)); this.sx *= f; this.sy *= f; this.sz *= f; }      // a late swing has gone after the ball: the arm finishes from there, and comes back only afterwards
     px += this.sx; py += this.sy; pz += this.sz;
     // --- angles to blade. t: tip, n: forehand rubber
     this.turn = tn; tn *= D2R; lf *= D2R; rl *= D2R; const st = Math.sin(tn), ct = Math.cos(tn), sl = Math.sin(lf), cl = Math.cos(lf), sr = Math.sin(rl), cr = Math.cos(rl);
@@ -221,10 +222,10 @@ export class RacketPose {
       this.flick = f; }
     const low = Math.max(0.8, Math.min(0.85, M.on || a.t < 0.05 ? (a.t < 0.05 ? a.hy : M.y) : 9)); this.floor += Math.max(-dt * 2.5, Math.min(dt * 1.2, low - this.floor)); aboveTable(this.pos, this.floor);
     // the follow-through goes as far as the arm does. The rest of the way is the turn of the body, and not an arm pulled out of its shoulder
-    if (this.body && !ctl.waiting && !ctl.last.serve) { this.body.still(r2, ctl); r.subVectors(this.pos, r2); const l = r.length(), k = sm((a.t - 0.015) / 0.09) * (1 - sm((a.t - 0.45) / 0.25)); if (l > REACHES && k > 0) this.pos.addScaledVector(r, (REACHES + (l - REACHES) * GIVES - l) / l * k); aboveTable(this.pos, this.floor); }
+    if (this.body && !ctl.waiting && !ctl.last.serve) { this.body.still(r2, ctl); r.subVectors(this.pos, r2); const l = r.length(); this.outward.set(r.x * hand, r.y, r.z * d).divideScalar(l || 1); this.tight = sm((l - REACHES) / 0.14); const k = sm((a.t - 0.015) / 0.09) * (1 - sm((a.t - 0.45) / 0.25)); if (l > REACHES && k > 0) this.pos.addScaledVector(r, (REACHES + (l - REACHES) * GIVES - l) / l * k); aboveTable(this.pos, this.floor); }
     // whatever the reason (a new point, the edge of the table), it never skips: a step no arm could make is spread over the next moments
     const st2 = r.subVectors(this.pos, this.raw), l = st2.length(), max = 23 * Math.max(dt, 0.002); this.raw.copy(this.pos);
-    this.err.multiplyScalar(Math.exp(-dt * 16)); if (a.t < this.lastHit && this.lastHit < 0.25) { this.err.copy(this.shown).sub(this.pos).addScaledVector(this.goes, dt); const e = this.err.length(); if (e > 0.1) this.err.multiplyScalar(0.1 / e); } else if (l > max && this.t > 0.1) this.err.addScaledVector(st2, -(1 - max / l)); this.pos.add(this.err); aboveTable(this.pos, this.floor);
+    this.err.multiplyScalar(Math.exp(-dt * 16)); if (a.t < this.lastHit && this.lastHit < 0.25) { this.err.copy(this.shown).sub(this.pos).addScaledVector(this.goes, dt); const e = this.err.length(); if (e > 0.3) this.err.multiplyScalar(0.3 / e); } else if (l > max && this.t > 0.1) this.err.addScaledVector(st2, -(1 - max / l)); this.pos.add(this.err); aboveTable(this.pos, this.floor);
     if (dt > 0) this.goes.subVectors(this.pos, this.shown).divideScalar(dt).clampLength(0, 12); this.shown.copy(this.pos); this.lastHit = a.t;      // a late swing carries the ball on: the arm goes on from where it is
   }
   /** Your eyes: the camera, for seen(). */
@@ -246,7 +247,7 @@ export class RacketPose {
     const near = M.on ? Math.min(NEAR, 0.18 + M.in * 1.6) : a < 0.05 ? 0.18 : NEAR, want = Math.max(live ? near : 0.12, -r.z); this.fore += ((-want - r.z) - this.fore) * (1 - Math.exp(-dt * 24)); const d = Math.max(0.1, -r.z - this.fore), my = tn_ * d, mx = my * cam.aspect;      // d: how far in front of you it is drawn
    
     this.line = x.x / Math.max(0.35, -x.z); { const k = 1 - Math.exp(-dt * 14); this.liveK += ((live && a > 0.3 || a < 0.1 ? 1 : 0) - this.liveK) * k; this.aimY += ((aimed ? (s.y - py) * 0.7 : 0) - this.aimY) * k; r2.set(px, py + this.aimY, pz - this.ahead).applyMatrix4(cam.matrixWorldInverse); this.deep = Math.max(0.35, -r2.z); this.rise = r2.y / this.deep; }      // the line itself. For a place beside or behind your eyes, straight out to that side
-    x.set(px, this.pos.y, pz).applyMatrix4(cam.matrixWorldInverse); const wide = DRAWN + (1 - DRAWN) * this.high, off = (r.x - x.x) * (1 - wide), after = a < CARRIED + 0.25 ? (this.free = sm((a - CARRIED) / 0.25)) : (this.free += (sm((this.left - 0.02) / 0.09) - this.free) * (1 - Math.exp(-dt * 75)));      // on the last stretch the paddle is where it really is: nothing is left to let go of at the hit
+    x.set(px, this.pos.y, pz).applyMatrix4(cam.matrixWorldInverse); this.wide += ((this.fh && aimed ? mix(DRAWN.bh, DRAWN.fh, clamp01((s.z - 1.15) / 0.2)) : DRAWN.bh) - this.wide) * (1 - Math.exp(-dt * 14)); const wide = this.wide + (1 - this.wide) * this.high, off = (r.x - x.x) * (1 - wide), after = a < CARRIED + 0.25 ? (this.free = sm((a - CARRIED) / 0.25)) : (this.free += (sm((this.left - 0.02) / 0.09) - this.free) * (1 - Math.exp(-dt * 75)));      // on the last stretch the paddle is where it really is: nothing is left to let go of at the hit
     const X = r.x + (clampTo(this.line * d + off, -mx * 0.94, mx * 0.94) - r.x) * after, level = this.rise * d + (this.pos.y - py) * Math.min(1, d / this.deep), Y0 = r.y + (level - r.y) * LEVEL * (1 - this.high) * after * this.liveK, Y = live ? clampTo(Y0, -my * EDGE_AT + 0.02, my * EDGE_AT - 0.05) : Y0;
     this.lift += ((Y - Y0) - this.lift) * (1 - Math.exp(-dt * 24));
     x.set((X - r.x) * this.seeW, (Y0 - r.y + this.lift) * this.seeW, this.fore * this.seeW);

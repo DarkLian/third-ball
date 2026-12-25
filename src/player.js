@@ -34,6 +34,9 @@ export const REST = 0.09;
 const OUT = { fh: [0.4, 0.6], bh: [-0.3, -0.05], high: [0.38, 0.55] }, FAST = { fh: [0.26, 0.42], bh: [-0.19, -0.05] };
 // Your feet do not stop as soon as you can reach the ball. They go on to where the stroke is a natural one, the elbow out and the arm neither cramped nor stretched: this far out, in time and in a hurry
 const SPOT = { fh: [0.54, 0.5], bh: [-0.15, -0.14], high: [0.5, 0.5] };
+// A forehand in a hurry: your hand has twice as far to go to it as to a backhand, and that is what comes too late, not your feet. So they take you this much nearer, but only if they can still get there and stand:
+// full: when that takes this part of the speed of your feet or less, none: this part or more
+const NEARER = { by: 0.1, full: 0.25, none: 0.45 };
 // Your body is never where the table is. Beside it there is room: past BESIDE from the middle you can stand as far forward as the ball asks
 export const BESIDE = 1;
 export const SERVE_AT = [0.42, -0.1];      // and where it is on your own serve. Forehand: side-on, a forearm's length from the ball along the end line. Backhand: right over it
@@ -73,6 +76,7 @@ export function strokeBeta(kind, y) {
 
 const DECIDE = 0.06;                // your serve: a sweep to the side may be the draw back or the stroke. This long before the ball is down it is taken as the stroke, so that the arm has time for a whole swing
 const SERVE_AIM = 0.35;              // your serve: how much of the way your view is turned counts for where straight ahead goes
+const CHOP = 0.6, CLEAR = 0.12;      // a cut against a heavy topspin: radians steeper down, and metres higher over the net
 const BLOCK = 20;                  // steps of 4 ms: this long before a high ball is gone the racket goes to it even without a push
 const SHORT = { top: 0.45, flat: 0.5, back: 0.25 };      // how much less you can swing at a ball right over the table
 const REACH_FROM = 0.34;            // seconds before the hit: a ball a little beside your paddle, which still counts, your arm reaches for from here on, so that you see it go
@@ -123,7 +127,7 @@ export class Player {
     this.pf = 0; this.pfT = -9; this.sweep = 0; this.serveF = 0; this.hiK = 0; this.homeV = 0; this.walkV = 0; this.walkZ = 0; this.wzV = 0; this.turnK = 1; this.turnT = 0; this.turnX = 0; this.stepHold = 0; this.planT = -1; this.strike.valid = false; this.pace = 0;
   }
   /** Time of the last step, for whoever draws you. */
-  after = null; now = 0; serving = false; shortK = 0; shortV = 0;
+  after = null; now = 0; nearer = 0; calm = 1; settle = 0.09; serving = false; shortK = 0; shortV = 0;
   /** How fast you walk with the keys, for the view: it must not trail behind your own feet. */
   get stride() { return this.serving && this.held !== null ? 0 : this.walkV; }
   /** Where you hold the ball for your serve. */
@@ -174,12 +178,14 @@ export class Player {
     const A = this.assist, s = this.strike, h = this.hand, auto = this.s.autoFoot, coming = this.planT >= 0; let v = 0, a = 40;
     if (this.walkV) { v = this.walkV; this.stay = true; a = 400; }                   // the keys: you walk yourself, and stay there until the next ball
     else if (auto && coming && this.decided && s.valid) {
-      const o = (s.x - this.bx) * h, q = clamp((s.t - this.planT - 0.36) / 0.22, 0, 1), side = this.fh ? 'fh' : 'bh', up = this.fh && (this.hi || s.y > 1.14), R = up ? OUT.high : OUT[side], N = up ? R : FAST[side];
-      const lo = lerp(N[0], R[0], q), hi = lerp(N[1], R[1], q), need = o < lo ? o - lo : o > hi ? o - hi : 0, P = SPOT[R === OUT.high ? 'high' : side], best = this.beside(s, o - lerp(P[1], P[0], q) + (this.fh && !up ? 0.16 * Player.shortOf(s.z, s.y, s.x) : 0), o);      // a short ball is in front of you: you reach forward for it, not out to the side
-      // the walk is spread over the time there is, and done a moment before the ball: no sprint and no sudden stop. A ball nobody could get to is let go with
+      if (this.chase === null) this.calm = clamp((s.t - this.planT - 0.46) / 0.22, 0, 1);      // how much time there is, once for each ball: worked out again at the bounce it would seem to be none, and you would take one more step just before the hit
+      const o = (s.x - this.bx) * h, q = this.calm, side = this.fh ? 'fh' : 'bh', up = this.fh && (this.hi || s.y > 1.14), R = up ? OUT.high : OUT[side], N = up ? R : FAST[side];
+      const lo = lerp(N[0], R[0], q), hi = lerp(N[1], R[1], q), need = o < lo ? o - lo : o > hi ? o - hi : 0, P = SPOT[R === OUT.high ? 'high' : side]; if (this.chase === null) { const way = (o - P[1]) / Math.max(0.05, s.t - time - 0.12) / A.carryV, spare = v => clamp((NEARER.none - v) / (NEARER.none - NEARER.full), 0, 1); this.nearer = this.fh && !up ? NEARER.by * spare(way) * (1 - Player.shortOf(s.z, s.y, s.x)) : 0; this.settle = up ? 0.09 : 0.09 + 0.05 * spare(Math.abs(way)); }
+      const best = this.beside(s, o - lerp(P[1] - this.nearer, P[0], q) + (this.fh && !up ? 0.16 * Player.shortOf(s.z, s.y, s.x) : 0), o);      // a short ball is in front of you: you reach forward for it, not out to the side
+      // the walk is spread over the time there is, and done a moment before the ball: no sprint and no sudden stop, and after a short walk no step any more that carries the paddle on once your hand has aimed (settle: that long before it, in seconds). A ball nobody could get to is let go with
       // a step toward it. It was lost with the shot before
       const left = s.t - time; if (this.chase === null) this.chase = Math.abs(need) - 0.28 < A.carryV * Math.max(0, left - 0.12) * 0.86;
-      const T = Math.max(0.1, left - 0.09), g = (this.chase ? best : need * 0.25) * h;
+      const T = Math.max(0.1, left - this.settle), g = (this.chase ? best : need * 0.25) * h;
       const acc = clamp(6 * g / (T * T) - 4 * this.bv / T, -42, 42); v = clamp(this.bv + acc * dt, -A.carryV, A.carryV); a = 400;
     } else if (auto && coming) { v = this.told && time - this.planT < 0.2 ? this.bv : 0; a = 22; }      // not read yet: keep going for a moment if you saw the swing. A ball that never becomes yours is let go
     else if (auto && !this.stay && this.anim.t > 0.24) {
@@ -519,13 +525,17 @@ export class Player {
       feasibleStroke(ball, w, -1, S0, beta, side, goal, tp, mm, 1, A.punch ? 11 : 4, sh);
     }
     // backspin: the blade laid open under the ball and brushed thin, whenever this ball lets you
-    if (kind === 'back' && !this.hi && solveCut(ball, w, -1, Math.max(3.2, S0), beta, side, goal, tp, mm, this.tmp)) { Object.assign(sh, this.tmp); asked = 'ok'; }
+    // against topspin you chop steeper down the back of the ball, the more spin the steeper: only so does it not jump up off the blade. Without a push it is a block
+    const cuts = kind === 'back' && !this.hi, heavy = m > 0.5 ? clamp(ball.wx / 400, 0, 1.2) : 0, over = mm + CLEAR * heavy, down = beta - CHOP * heavy, deep = Math.min(1.05, tp + 0.25 * heavy);
+    if (cuts && solveCut(ball, w, -1, Math.max(3.2, S0), down, side, goal, deep, over, this.tmp)) { Object.assign(sh, this.tmp); asked = 'ok'; }
     H.twist = -A.twist * Math.sign(off) * Math.min(2, (steady / 0.08) ** 2);
     const slack = H.slack = Math.abs(steady) * (this.s.assist === 'casual' ? 0.4 : 1); H.asked = asked;
     // sure: a hit this close to the middle of the blade stays on the table, because the wrist allows for the rest of the spin too
     if (Math.abs(off) < A.sure && lands(ball, -1, sh, sh.ph, slack)) {
       w.x = ball.wx; w.y = ball.wy; w.z = ball.wz;
-      for (let i = 0, S = Math.min(sh.S, S0) || S0; i < 4; i++, S = Math.max(1.3, S * 0.75)) { feasibleStroke(ball, w, -1, S, beta, side * (1 - i * 0.25), goal * 0.9, 0.9 - i * 0.03, mm + 0.02, 1, sm, this.tmp, true); if (!lands(ball, -1, this.tmp, this.tmp.ph, slack)) { Object.assign(sh, this.tmp); break; } }
+      // a cut stays a cut, with a little less swing if it must. Only when this ball cannot be cut at all does it become a push
+      let cut = false; if (cuts) for (const k of [1, 0.8, 1.25]) if (solveCut(ball, w, -1, Math.max(3.2, S0) * k, down, side, goal * 0.95, Math.min(deep, 0.95), over, this.tmp, slack) && !lands(ball, -1, this.tmp, this.tmp.ph, slack)) { Object.assign(sh, this.tmp); cut = true; break; }
+      if (!cut) for (let i = 0, S = Math.min(sh.S, S0) || S0; i < 4; i++, S = Math.max(1.3, S * 0.75)) { feasibleStroke(ball, w, -1, S, beta, side * (1 - i * 0.25), goal * 0.9, 0.9 - i * 0.03, mm + 0.02, 1, sm, this.tmp, true); if (!lands(ball, -1, this.tmp, this.tmp.ph, slack)) { Object.assign(sh, this.tmp); break; } }
     }
   }
   /** Resolve contact. ball sits at the contact point. off: signed distance from blade centre. */

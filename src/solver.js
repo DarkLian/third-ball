@@ -208,10 +208,11 @@ export function solveLob(ball, w, dir, tx, rise, out) {
 }
 
 /** A cut under the ball with the blade laid open, as thin as it can be: of all the ways to put it there, the one with the most backspin. False if this ball cannot be played like that. */
-export function solveCut(ball, w, dir, S, beta, side, tx, tp, minMargin, out) {
-  const alpha = Math.atan2(tx - ball.x, tp - ball.z * dir);
-  return hunt(ball, w, dir, v => { for (const s of [1, 0.85, 0.7, 0.55]) for (const b of [0, -0.25, 0.25]) for (let th = 0; th <= 1.25; th += 0.07) v(S * s, beta + b, side, th, alpha - side * 0.18, alpha); },
-    () => (tb.vz * dir <= 0.05 || fl.p < 0.15 || fl.p > HALF_L - 0.06 || fl.margin < 0.012 ? Infinity : Math.abs(fl.p - tp) * 4 + Math.max(0, minMargin - fl.margin) * 30 + Math.max(0, fl.margin - 0.15) * 7 + fl.t * 0.6 + dir * tb.wx / CUT + 4), 8, out, tx);
+export function solveCut(ball, w, dir, S, beta, side, tx, tp, minMargin, out, off = 0) {
+  const alpha = Math.atan2(tx - ball.x, tp - ball.z * dir); offBlade = off;      // off: this far from the middle of the blade
+  const ok = hunt(ball, w, dir, v => { for (const s of [1, 0.85, 0.7, 0.55]) for (const b of [0, -0.25, 0.25]) for (let th = 0; th <= 1.25; th += 0.07) v(S * s, beta + b, side, th, alpha - side * 0.18, alpha); },
+    () => (tb.vz * dir <= 0.05 || fl.up || fl.p < 0.15 || fl.p > HALF_L - 0.06 || fl.margin < 0.012 ? Infinity : Math.abs(fl.p - tp) * 4 + Math.max(0, minMargin - fl.margin) * 30 + Math.max(0, fl.margin - 0.15) * 7 + fl.t * 0.6 + dir * tb.wx / CUT + 4), 8, out, tx);
+  offBlade = 0; return ok;
 }
 const CUT = 220;                  // how much backspin, in radians a second, is worth 25 cm of depth
 

@@ -37,7 +37,7 @@ const ZH = {
   'Left sidespin. The paddle brushes the ball to the left, and the ball curves to the right.': '左側旋。球拍往左摩擦球，球會往右彎。',
   'Right sidespin. The paddle brushes the ball to the right, and the ball curves to the left. A swing clearly to one side goes that way, whatever you hold.': '右側旋。球拍往右摩擦球，球會往左彎。若明顯往一側揮，不管按哪個鍵，球拍都會往那一側走。',
   'Pause. Full screen.': '暫停／全螢幕。',
-  'Reading spin.': '判讀旋轉。', 'The trail turns': '球的軌跡呈', 'orange': '橘色', 'for topspin and': '代表上旋，', 'for topspin,': '代表上旋，', 'blue': '藍色',
+  'Reading spin.': '判讀旋轉。', 'With "Show spin in color" on in Settings, the trail turns': '在設定中開啟「用顏色顯示旋轉」後，球的軌跡呈', 'orange': '橘色', 'for topspin and': '代表上旋，', 'for topspin,': '代表上旋，', 'blue': '藍色',
   'purple': '紫色', 'for sidespin. The coloured panels on the ball turn the way the ball is really turning, slowed down so you can see it.': '代表側旋。球上的色塊會照球真正的方向轉動，只是放慢到看得清楚。',
   'for backspin,': '代表下旋，', 'Topspin jumps up off your racket, backspin drops into the net. Lift backspin with topspin, or push it back with backspin.': '上旋球碰到球拍會往上彈，下旋球容易掛網。遇到下旋，可以用上旋拉起，或用下旋搓回去。',
   'for backspin. Topspin jumps up off your racket, backspin drops into the net. Lift backspin with topspin, or push it back with backspin.': '代表下旋。上旋球碰到球拍會往上彈，下旋球容易掛網。遇到下旋，可以用上旋拉起，或用下旋搓回去。',
