@@ -158,8 +158,8 @@ export class View {
     const ring = (r0, r1, mat) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 56), mat); m.renderOrder = 4; this.scene.add(m); m.visible = false; return m; };
     this.guide = ring(0.94, 1, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, side: THREE.DoubleSide }));
     this.guideDot = ring(0.074, 0.08, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false, depthTest: false, toneMapped: false, side: THREE.DoubleSide }));
-    // while the paddle is drawn back it is not where it will hit. This spot is: it goes with your hand, and in the ring means on the ball
-    this.spot = ring(0, 0.018, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, side: THREE.DoubleSide })); this.spot.renderOrder = 5;
+    // while the paddle is drawn back it is not where it will hit. This spot is: it goes with your hand, and in the ring means on the ball. A cross, and never white: a round one looks like a second ball
+    this.spot = ring(0, 1, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, side: THREE.DoubleSide })); this.spot.renderOrder = 5; { const a = 0.021, b = 0.0032, s = new THREE.Shape(); [[-b, -a], [b, -a], [b, -b], [a, -b], [a, b], [b, b], [b, a], [-b, a], [-b, b], [-a, b], [-a, -b], [-b, -b]].forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); this.spot.geometry.dispose(); this.spot.geometry = new THREE.ShapeGeometry(s); }
     this.marks = [0, 1, 2, 3].map(() => { const m = ring(0.55, 1, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, toneMapped: false })); m.rotation.x = -Math.PI / 2; m.userData.t = 9; return m; });
     this.mi = 0;
   }
@@ -231,7 +231,7 @@ export class View {
       const ready = Math.hypot((p.x - s.x) / p.reach(s.x - p.x), p.offHeight(s.y) / p.assist.reachY) < 0.75;
       this.guide.material.color.setHex(ready ? 0x7dffb0 : 0xffffff); this.guide.material.opacity = 0.3 + 0.6 * (1 - Math.min(1, tc / 0.55));
       this.guideDot.position.copy(this.guide.position); this.guideDot.material.color.copy(this.guide.material.color);
-      this.guide.quaternion.copy(cam.quaternion); this.guideDot.quaternion.copy(cam.quaternion); this.spot.quaternion.copy(cam.quaternion); this.spot.material.color.copy(this.guide.material.color);
+      this.guide.quaternion.copy(cam.quaternion); this.guideDot.quaternion.copy(cam.quaternion); this.spot.quaternion.copy(cam.quaternion); this.spot.material.color.setHex(ready ? 0x7dffb0 : 0xff7a33);
     }
     for (const m of this.marks) { const u = m.userData; u.t += dts; m.visible = u.t < 0.5; if (m.visible) { m.scale.setScalar(0.02 + u.t * 0.16); m.material.opacity = 0.55 * (1 - u.t / 0.5); } }
 
