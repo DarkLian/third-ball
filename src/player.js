@@ -17,15 +17,16 @@ export const COUNT_M = 0.0013;     // metres per mouse count at sensitivity 1
 // be before that counts as off-centre, and before it misses. carryV: how fast your feet take you to a wide ball. serveRisk: how much a badly timed or very hard push spoils a serve.
 // serveEarly: a push at most this many seconds before the thrown ball is down is the stroke. Before that your hand only moves the paddle.
 export const ASSISTS = {
-  // reach: how far off-centre the ball can be and still be hit. spinRead: how much of the incoming spin your wrist
+  // reach: how far off-centre the ball can be and still be hit. far: how many times further that is on the outside of a forehand. quick: see QUICK.
+  // spinRead: how much of the incoming spin your wrist
   // early: a swing this many seconds before the ball still has all its power when the ball is there. late: a swing this long after the ball has touched a still paddle still carries it on.
   // compensates by itself. press: this near the middle of the blade a stroke pressed forward with W is safe. Further out it goes wrong sooner than any other. told: for such a stroke, this near is a clean hit and this far out is off-centre, in the word on the screen.
   // cross: how far, in metres, hitting well early or late moves the ball to the side. governor: how much of an over-hit is held back. memory: how long a swing stays "live".
-  casual:   { reach: 0.20, press: 0.03, told: [0.025, 0.045], cross: 0.12, spinRead: 0.98, governor: 1.0, sure: 9, punch: true, maxTx: 0.62, memory: 0.13, early: 0.3, late: 0.12, twist: 0.0, lateToss: true,
+  casual:   { reach: 0.20, far: 1.25, quick: 1.2, press: 0.03, told: [0.025, 0.045], cross: 0.12, spinRead: 0.98, governor: 1.0, sure: 9, punch: true, maxTx: 0.62, memory: 0.13, early: 0.3, late: 0.12, twist: 0.0, lateToss: true,
               track: 1, slackY: 0.22, reachY: 0.2, armF: 1.05, armB: 0.42, stepV: 4.8, giveGround: 0.6, carryV: 4.8, serveRisk: 0, serveEarly: 0.3 },
-  standard: { reach: 0.15, press: 0.03, told: [0.025, 0.029], cross: 0.24, sure: 0.055, spinRead: 0.98, governor: 0.98, punch: true, maxTx: 0.72, memory: 0.085, early: 0.2, late: 0.08, twist: 0.03, lateToss: true,
+  standard: { reach: 0.15, quick: 0.8, press: 0.03, told: [0.025, 0.029], cross: 0.24, sure: 0.055, spinRead: 0.98, governor: 0.98, punch: true, maxTx: 0.72, memory: 0.085, early: 0.2, late: 0.08, twist: 0.03, lateToss: true,
               track: 0.92, slackY: 0.065, reachY: 0.15, armF: 1, armB: 0.42, stepV: 4.4, giveGround: 0.48, carryV: 4, serveRisk: 0.6, serveEarly: 0.25 },
-  sim:      { reach: 0.11, press: 0, told: [0.01, 0.029], cross: 0.36, sure: 0, spinRead: 0.94, governor: 0.9, punch: false, maxTx: 0.82, memory: 0.055, early: 0, late: 0, twist: 0.06, lateToss: false,
+  sim:      { reach: 0.11, quick: 0, press: 0, told: [0.01, 0.029], cross: 0.36, sure: 0, spinRead: 0.94, governor: 0.9, punch: false, maxTx: 0.82, memory: 0.055, early: 0, late: 0, twist: 0.06, lateToss: false,
               track: 0.75, slackY: 0.04, reachY: 0.12, armF: 0.92, armB: 0.4, stepV: 4, giveGround: 0.3, carryV: 3, serveRisk: 1, serveEarly: 0.2 },
 };
 
@@ -37,6 +38,8 @@ const OUT = { fh: [0.4, 0.6], bh: [-0.3, -0.05], high: [0.38, 0.55] }, FAST = { 
 const SPOT = { fh: [0.54, 0.5], bh: [-0.15, -0.14], high: [0.5, 0.5] };
 // A forehand in a hurry: your hand has twice as far to go to it as to a backhand, and that is what comes too late, not your feet. So they take you this much nearer, but only if they can still get there and stand:
 // full: when that takes this part of the speed of your feet or less, none: this part or more
+// Your hand has twice as far to go to a forehand as to a backhand, in the same time. Moved toward the ball it goes faster than the mouse (ASSISTS.quick: by how much), less and less so between these two distances from it, in metres
+const QUICK = [0.06, 0.2];
 const NEARER = { by: 0.1, full: 0.25, none: 0.45 };
 // Your body is never where the table is. Beside it there is room: past BESIDE from the middle you can stand as far forward as the ball asks
 export const BESIDE = 1;
@@ -191,7 +194,7 @@ export class Player {
    * within comfortable reach, no nearer, so putting the racket on it is up to you. After the shot they take you back to where you wait.
    */
   feet(dt, time) {
-    const A = this.assist, s = this.strike, h = this.hand, auto = this.s.autoFoot, coming = this.planT >= 0; let v = 0, a = 40;
+    const A = this.assist, s = this.strike, h = this.hand, auto = this.s.autoFoot, coming = this.planT >= 0; let v = 0, a = 40; this.goes = 0;
     if (this.walkV) { v = this.walkV; this.stay = true; a = 400; }                   // the keys: you walk yourself, and stay there until the next ball
     else if (auto && coming && this.decided && s.valid) {
       if (this.chase === null) this.calm = clamp((s.t - this.planT - 0.46) / 0.22, 0, 1);      // how much time there is, once for each ball: worked out again at the bounce it would seem to be none, and you would take one more step just before the hit
@@ -201,7 +204,7 @@ export class Player {
       // the walk is spread over the time there is, and done a moment before the ball: no sprint and no sudden stop, and after a short walk no step any more that carries the paddle on once your hand has aimed (settle: that long before it, in seconds). A ball nobody could get to is let go with
       // a step toward it. It was lost with the shot before
       const left = s.t - time; if (this.chase === null) this.chase = Math.abs(need) - 0.28 < A.carryV * Math.max(0, left - 0.12) * 0.86;
-      const T = Math.max(0.1, left - this.settle), g = (this.chase ? best : need * 0.25) * h;
+      const T = Math.max(0.1, left - this.settle), g = this.goes = (this.chase ? best : need * 0.25) * h;
       const acc = clamp(6 * g / (T * T) - 4 * this.bv / T, -42, 42); v = clamp(this.bv + acc * dt, -A.carryV, A.carryV); a = 400;
     } else if (auto && coming) { v = this.told && time - this.planT < 0.2 ? this.bv : 0; a = 22; }      // not read yet: keep going for a moment if you saw the swing. A ball that never becomes yours is let go
     else if (auto && !this.stay && this.anim.t > 0.24) {
@@ -222,6 +225,8 @@ export class Player {
    */
   arm_(dt, dmx) {
     const h = this.hand, A = this.assist, rest = REST * h, idle = this.planT < 0;
+    // on its way to a forehand your hand goes further than the mouse, as long as it is well short of it. It takes a mouse that moves toward the ball, and near the ball it is one to one again
+    if (!idle && this.fh && this.decided && this.strike.valid) { const gap = this.strike.x - this.x - this.goes; if (gap * dmx > 0) dmx *= 1 + A.quick * clamp((Math.abs(gap) - QUICK[0]) / (QUICK[1] - QUICK[0]), 0, 1); }
     if (idle && this.settled * dmx > 0) { const past = Math.max(0, (this.arm + dmx - rest) * Math.sign(dmx)), eat = Math.min(Math.abs(dmx), past, Math.abs(this.settled)) * Math.sign(dmx); this.settled -= eat; dmx -= eat; }
     this.arm += dmx;
     if (idle && this.anim.t > 0.3) { const g = (rest - this.arm) * (1 - Math.exp(-dt / 0.11)); this.arm += g; this.settled += g; }
@@ -509,10 +514,12 @@ export class Player {
     return Math.abs(off) <= Math.abs(s) ? 0 : off - s;
   }
 
+  /** How far beside the middle of the blade a ball on this side of it can still be hit: further on the outside of a forehand, where the arm has room to stretch. */
+  reach(off) { const A = this.assist; return A.reach * (this.fh && off * this.hand > 0 ? A.far || 1 : 1); }
   /** Would a ball this far to the side, at this height, be hit? Returns how far off-centre, or null for a miss. */
   touches(dx, ballY) {
     const A = this.assist, off = this.offCentre(dx), up = this.hi ? 0 : this.offHeight(ballY);
-    if (Math.hypot(off / (A.reach * (this.hi ? 1.4 : 1)), up / A.reachY) > 1) return null;
+    if (Math.hypot(off / (this.reach(off) * (this.hi ? 1.4 : 1)), up / A.reachY) > 1) return null;
     return Math.sign(off || 1) * Math.hypot(off, up);
   }
 

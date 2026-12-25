@@ -226,7 +226,7 @@ export function explain(w, r, whiff) {
   }
   let s = '';
   if (r.reason === 'winner' && whiff && Math.abs(whiff.up) > Math.abs(whiff.off)) s = t(whiff.up > 0 ? 'Your racket was {0} cm too low' : 'Your racket was {0} cm too high', Math.max(1, Math.round(Math.abs(whiff.up) * 100)));
-  else if (r.reason === 'winner') s = whiff && Math.abs(whiff.off) < 0.5 ? t('You missed it by {0} cm', Math.max(1, Math.round((Math.abs(whiff.off) - w.player.assist.reach) * 100))) : t('It got past you. Hold S before they hit to stand further back.');
+  else if (r.reason === 'winner') s = whiff && Math.abs(whiff.off) < 0.5 ? t('You missed it by {0} cm', Math.max(1, Math.round((Math.abs(whiff.off) - w.player.reach(whiff.off)) * 100))) : t('It got past you. Hold S before they hit to stand further back.');
   else if (r.reason === 'serve' && me) s = p.late > 0.15 ? t('Your serve missed. You pushed too early: wait until the ball is falling.') : p.late < -0.15 ? t('Your serve missed. You pushed too late.') : t('Your serve missed. Try a gentler push.');
   else if (r.reason === 'toss') s = t('You missed the toss');
   else if (me && r.reason === 'out') {

@@ -1,5 +1,5 @@
-// The racket is your crosshair: hold the mouse still and it stays where it is in the picture, however far your feet run, and moving the mouse moves it by just as
-// much wherever you are. node test/crosshair.mjs
+// The racket is your crosshair: hold the mouse still and it stays where it is in the picture, however far your feet run, and moving the mouse moves it. Only on its
+// way to a forehand it goes faster than the mouse, see forehand.mjs. node test/crosshair.mjs
 import assert from 'node:assert/strict'; import { PerspectiveCamera, Vector3 } from 'three'; import { World } from '../src/world.js'; import { ROBOTS } from '../src/ai.js'; import { RacketPose } from '../src/render/racket.js'; import { CameraRig } from '../src/render/camera.js';
 let sd = 3; Math.random = () => (sd = (sd * 16807) % 2147483647) / 2147483647; const q = (a, f) => a.sort((x, y) => x - y)[Math.floor((a.length - 1) * f)], v = new Vector3(), S = [], D = [], F = [], V = [], VA = [], turn = [], BX = [], RX = [], BY = {};
 for (let n = 0; n < 160; n++) { const w = new World({ assist: 'casual', sens: 1, power: 1, autoFoot: true, leftHanded: false }, ROBOTS[6], { bestOf: 9999, firstServer: 1 }), p = w.player, rig = new CameraRig(), cam = new PerspectiveCamera(CameraRig.fov, 16 / 9, .05, 60), pose = new RacketPose(-1, true), b = w.ball, m = w.match; const key = n % 3 - 1; p.spinBtn = Math.floor(n / 3) % 3; p.keys.sideL = key < 0 ? 1 : 0; p.keys.sideR = key > 0 ? 1 : 0;

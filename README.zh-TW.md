@@ -140,6 +140,7 @@ node build.mjs https://darklian.github.io/third-ball/
 | 各種打法都打得出來，以及擊球時的 W 和 S | `node test/strokes.mjs` |
 | 霸王擰的動作和球質 | `node test/banana.mjs` |
 | 早打偏斜線、晚打偏直線；拉拍再揮更快；顯示「正中」的球不會失誤 | `node test/timing.mjs` |
+| 正手和反手一樣容易碰到球 | `node test/forehand.mjs` |
 | 旋轉和你看到的揮拍一致 | `node test/seenspin.mjs` |
 | 可以選的來球，以及慢動作揮拍 | `node test/feeds.mjs` |
 | 聲音，也能輸出成 wav 檔 | `node test/sound.test.mjs <資料夾>` |

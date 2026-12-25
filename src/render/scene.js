@@ -226,7 +226,7 @@ export class View {
       // if the point is outside the picture, the ring waits at the edge on that side, so you always see where to go
       F.set(s.x, s.y, s.z).applyMatrix4(cam.matrixWorldInverse); { const t = Math.tan(cam.fov * Math.PI / 360), d = Math.max(0.45, -F.z), my = t * d * 0.86, mx = t * cam.aspect * d * 0.9; F.set(Math.max(-mx, Math.min(mx, F.x)), Math.max(-my, Math.min(my, F.y)), -d).applyMatrix4(cam.matrixWorld); }
       this.guide.position.copy(F); this.guide.scale.setScalar(k);
-      const ready = Math.hypot((p.x - s.x) / p.assist.reach, p.offHeight(s.y) / p.assist.reachY) < 0.75;
+      const ready = Math.hypot((p.x - s.x) / p.reach(s.x - p.x), p.offHeight(s.y) / p.assist.reachY) < 0.75;
       this.guide.material.color.setHex(ready ? 0x7dffb0 : 0xffffff); this.guide.material.opacity = 0.3 + 0.6 * (1 - Math.min(1, tc / 0.55));
       this.guideDot.position.copy(this.guide.position); this.guideDot.material.color.copy(this.guide.material.color);
       this.guide.quaternion.copy(cam.quaternion); this.guideDot.quaternion.copy(cam.quaternion);
