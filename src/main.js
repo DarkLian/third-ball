@@ -21,7 +21,7 @@ const demoSettings = { ...settings, assist: 'standard' };
 const chosen = () => ({ ball: settings.feedBall, place: settings.feedPlace, pace: settings.feedPace, on: settings.feedOn });
 function demo() {
   world = new World(demoSettings, ROBOTS[settings.robot], { bestOf: 9999 });
-  const near = rivalOf({ robot: settings.robot, rival: -1 }); view.spectate = '';      // Zenith and Axiom face each other
+  const near = settings.robot >= 5 ? 11 - settings.robot : (settings.robot + 5) % 6; view.spectate = '';      // Zenith and Axiom face each other
   world.near = new Robot(ROBOTS[near], 1); world.startPoint(); world.events.length = 0;
   view.foe.setLook(ROBOTS[settings.robot]); view.near.setLook(ROBOTS[near]); view.clearTrail();
 }

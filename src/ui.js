@@ -201,7 +201,7 @@ export class UI {
 }
 
 /** Who plays on your side when you watch. Until you choose, somebody about as good as the other one. */
-export function rivalOf(s) { return ROBOTS[s.rival] ? s.rival : s.robot >= 5 ? 11 - s.robot : (s.robot + 5) % 6; }
+export function rivalOf(s) { return ROBOTS[s.rival] ? s.rival : s.robot >= 5 ? 11 - s.robot : s.robot + 1; }
 
 /** The same for a match you watch: who gets the point, and why. */
 export function report(w, r) {
