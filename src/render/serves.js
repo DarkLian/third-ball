@@ -7,6 +7,8 @@ import * as THREE from 'three';
 // hold: where the racket elbow points while they wait, so that forearm and paddle are in one line, as far as a wrist wants it.
 // elbow: which way the racket elbow points, in the chest's axes [away from the chest side is -x, up, forward].
 // drop: seconds before contact at which the legs start to give. A body cannot sink faster than it falls.
+// swift: how much quicker than otherwise the elbow swings to where it points, for a motion that turns it far in a short time.
+// near: how much nearer to the ball they may step when the way it is hit would fold the wrist.
 // off, back: where the body stands relative to the ball. face: 1 forehand rubber, -1 backhand rubber.
 const k = (pos, tip, body, n = [0, 0.3, 0.95]) => ({ pos, tip, body, n });
 export const MOTIONS = {
@@ -14,10 +16,10 @@ export const MOTIONS = {
     keys: [k([.13, 0, -.22], [.88, .38, .10], [.30, .12, .28]), k([.17, .03, -.29], [.95, .34, -.14], [.38, .13, .28], [-.05, .32, .96]), k([0, 0, 0], [.97, .21, .04], [.20, .16, .31]), k([-.04, .10, .17], [.77, .55, .24], [-.05, .12, .36], [-.13, .23, 1.00])] },
   // Waiting, the paddle lies flat beside the ball, in line with the forearm, as real servers hold it.
   // side-on in the backhand corner, elbow high, blade hanging down and swinging across the ball like a clock's pendulum
-  pendulum: { face: 1, drop: 0.30, hold: [-.12, -.66, -.59], elbow: [-.87, .19, -.31], off: .44, back: .30,
+  pendulum: { face: 1, drop: 0.30, near: .06, hold: [-.12, -.66, -.59], elbow: [-.87, .19, -.31], off: .44, back: .30,
     keys: [k([-.05, -.13, -.16], [.82, -.28, .15], [1.10, .17, .42], [.10, .66, .70]), k([.36, .31, -.24], [.73, .47, -.06], [1.25, .15, .32], [-.64, .43, .66]), k([0, 0, 0], [-.53, -.76, .44], [.95, .21, .45]), k([-.34, -.01, .10], [-.93, -.12, .30], [.46, .22, .42], [.01, .33, .97])] },
   // same stance, but the wrist goes in first and wipes back outward
-  reverse: { face: 1, drop: 0.30, hold: [-.37, -.07, -.41], elbow: [-.75, .37, -.81], off: .53, back: .32,
+  reverse: { face: 1, drop: 0.30, swift: 18, hold: [-.37, -.07, -.41], elbow: [-.75, .37, -.81], off: .53, back: .32,
     keys: [k([.02, -.16, -.20], [.57, -.47, .37], [1.05, .17, .42], [.10, .66, .70]), k([-.20, .13, -.11], [-.94, -.08, .41], [1.26, .18, .40], [.46, .57, .43]), k([0, 0, 0], [.20, -.62, .49], [1.34, .17, .31]), k([.34, .06, .08], [.85, -.26, .32], [1.12, .20, .40], [-.11, .41, .90])] },
   // the ball goes far above the head: the body stretches up after it, then drops into the hit
   hightoss: { face: 1, drop: 0.36, hold: [0, -.44, -.42], elbow: [-.97, .16, -.37], off: .43, back: .29,
@@ -42,7 +44,7 @@ const ease = v => { v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); }
 const mix = (o, u, v, f) => o.set(u[0] + (v[0] - u[0]) * f, u[1] + (v[1] - u[1]) * f, u[2] + (v[2] - u[2]) * f);
 
 export class ServePose {
-  constructor() { this.pos = V(); this.q = new THREE.Quaternion(); this.turn = 0; this.crouch = 0; this.lean = 0; this.off = 0; this.back = 0; this.bend = [...MOTIONS.push.elbow]; this.elbow = this.bend; }
+  constructor() { this.pos = V(); this.q = new THREE.Quaternion(); this.turn = 0; this.crouch = 0; this.lean = 0; this.off = 0; this.back = 0; this.swift = 0; this.near = 0; this.bend = [...MOTIONS.push.elbow]; this.elbow = this.bend; }
   /** style: key of MOTIONS. tc: seconds until contact. cx, cy, cz: contact point. sh: the solved shot. */
   update(style, tc, cx, cy, cz, sh, dir) {
     const M = MOTIONS[style], K = M.keys, hand = -dir;
@@ -50,7 +52,7 @@ export class ServePose {
     if (tc > WIND) { i = 0; f = ease(1 - (tc - WIND) / 0.3); } else if (tc > 0) { i = 1; f = 1 - tc / WIND; } else { i = 2; f = Math.min(1, -tc / FOLLOW); }
     const A = K[i], B = K[i + 1], bf = i === 0 ? f : ease(f);
     this.turn = A.body[0] + (B.body[0] - A.body[0]) * bf; this.crouch = M.drop ? K[0].body[1] + (K[2].body[1] - K[0].body[1]) * ease((M.drop - tc) / (M.drop + LAND)) + (i === 2 ? (B.body[1] - A.body[1]) * bf : 0) : A.body[1] + (B.body[1] - A.body[1]) * bf; this.lean = A.body[2] + (B.body[2] - A.body[2]) * bf;
-    this.off = M.off; this.back = M.back; const since = i === 0 ? f : 1, H = M.hold || M.elbow; for (let j = 0; j < 3; j++) this.bend[j] = H[j] + (M.elbow[j] - H[j]) * since; this.elbow = this.bend;
+    this.off = M.off; this.back = M.back; this.swift = M.swift || 0; this.near = M.near || 0; const since = i === 0 ? f : 1, H = M.hold || M.elbow; for (let j = 0; j < 3; j++) this.bend[j] = H[j] + (M.elbow[j] - H[j]) * since; this.elbow = this.bend;
     // racket path in world axes; the curve passes through the contact point at the speed of the real swing
     vel.set(sh.vx, sh.vy, sh.vz); const S = vel.length() || 1; vel.multiplyScalar(Math.min(3.2, S * 0.55) / S);
     if (i === 0) mix(p, A.pos, B.pos, f);

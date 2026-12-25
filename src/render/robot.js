@@ -47,6 +47,8 @@ function turned(points, depth, mat, seg = 32) {
   const m = new THREE.Mesh(new THREE.LatheGeometry(c.getPoints(points.length * 5), seg), mat); m.scale.z = depth; m.castShadow = true; return m;
 }
 const NECK = 1.35, HEAD_V = 8, HEAD_W = 24;      // radians from straight ahead, radians a second, and how quickly it follows
+const HIT = 0.47;      // from shoulder to wrist at the hit of a serve, at most: the elbow is still bent
+const FOLD = 80 / 57.3;      // and how far the wrist bends there before they step nearer
 const HIP = 0.082, THIGH = 0.43, SHIN = 0.42;
 const EDGE_Z = 1.37 + 0.19, EDGE_X = 0.7625 + 0.24;      // the hips stay outside this, so nobody ever stands in the table
 const CHEST = [[0.2, 0.07], [0.3, 0.09], [0.42, 0.1], [0.52, 0.06]];    // height up the trunk, half its depth
@@ -115,7 +117,7 @@ export class RobotFigure {
     this.bx = 0; this.bz = -dir * 2.2; this.over = 0; this.lean = 0; this.twist = 0; this.crouch = 0; this.lift = 0; this.yaw = 0; this.bk = 0;
     this.err = V(); this.last = V(); this.lastQ = new THREE.Quaternion(); this.errQ = new THREE.Quaternion(); this.push = V(); this.fresh = true; this.turned = false; this.headV = 0;
     this.look = new THREE.Vector3(0, 1, 0); this.hint = new THREE.Vector3(this.hand * 0.5, -1, 0);
-    this.P = V().set(0, 0, this.bz); this.v = V(); this.A = V(); this.G = V().copy(this.P); this.T = 0.4; this.carry = 1; this.sway = V(); this.sink = 0; this.clear = 0;
+    this.P = V().set(0, 0, this.bz); this.v = V(); this.A = V(); this.G = V().copy(this.P); this.T = 0.4; this.carry = 1; this.sway = V(); this.sink = 0; this.clear = 0; this.closer = V();
     for (const l of this.legs) { l.F.set(l.side * 0.2, 0, this.bz); l.to.copy(l.F); l.from.copy(l.F); l.rest = 1; l.dur = 0.2; l.h = 0.03; l.yaw = l.y0 = 0; }
   }
   setLook(r) {
@@ -140,12 +142,14 @@ export class RobotFigure {
     const off = (!this.chosen ? 0.3 : this.fh ? 0.44 : -0.2) * (1 - this.bk) - 0.33 * this.bk, back = 0.4 - 0.58 * this.bk;
     // serving: a scripted motion around the real contact point, blended in at the start and out after the follow-through
     const sv = ctl.sv, P = this.serve, on = sv.on && sv.tc > -0.24;
-    if (sv.on) P.update(sv.style, sv.tc, sv.tossed ? ctl.sb.x : ball.x, sv.h, -d * 1.56, sv.sh, d);
+    const sx = sv.tossed ? ctl.sb.x : ball.x;
+    if (!sv.on || !sv.tossed) this.closer.set(0, 0, 0); else if (sv.tc > 0) this.stepIn(sv, sx);
+    if (sv.on) P.update(sv.style, sv.tc, sx, sv.h, -d * 1.56, sv.sh, d);
     this.sk = on ? Math.min(1, this.sk + dt * 4) : Math.max(0, this.sk - dt * 4.5);
     const sk = this.sk * this.sk * (3 - 2 * this.sk);
     // The body goes to where the ball will be, not after the racket: it speeds up, slows down and arrives as the ball does
     const G = this.G, coming = !on && tc > 0 && this.chosen;
-    if (on) G.set((sv.tossed ? ctl.sb.x : ball.x) - hand * P.off, 0, -d * (1.56 + P.back));
+    if (on) G.set(sx - hand * P.off, 0, -d * (1.56 + P.back)).add(this.closer);
     else if (coming) G.set(ctl.strike.x - hand * off, 0, ctl.strike.z - d * back);
     else G.set(ctl.x - hand * off, 0, ctl.z - d * back);
     const beside = EDGE_Z + d * this.P.z > 0.001; outside(G, d, beside && Math.abs(G.x) > 0.8);
@@ -221,7 +225,7 @@ export class RobotFigure {
     // the elbow hangs down, out and a little behind the chest, whichever way the chest is turned
     const E = P.elbow, bk = this.bk * 0.5; mid.set(-0.55 + (E[0] + 0.55) * sk, -0.8 + (E[1] + 0.8) * sk, -0.45 - bk + (E[2] + 0.45) * sk).applyQuaternion(this.torso.quaternion);
     this.hint.lerp(mid, 1 - Math.exp(-dt * 18));
-    joint(A.S, A.H, UPPER, FORE, this.hint, A.E, A.keep, 1 - Math.exp(-dt * 16));
+    joint(A.S, A.H, UPPER, FORE, this.hint, A.E, A.keep, 1 - Math.exp(-dt * (16 + P.swift * sk)));
     between(A.up, A.S, A.E); between(A.lo, A.E, A.H); tmp2.copy(A.E).lerp(A.H, 0.84); between(A.cuff, tmp2, mid2.copy(A.E).lerp(A.H, 0.97));
     A.s.position.copy(A.S); A.e.position.copy(A.E); A.h.position.copy(A.H);
     // free arm: balance, or holding and tossing the ball
@@ -245,6 +249,24 @@ export class RobotFigure {
     B.s.position.copy(B.S); B.e.position.copy(B.E); B.h.position.copy(B.H);
 
     this.walk(dt, at);
+  }
+
+  /**
+   * How a serve is hit decides where the wrist is at the hit, and with topspin it is further from the body. The feet make up for it while the
+   * ball is up, so that the arm is still bent when it hits: a straight arm cannot follow the paddle, the elbow stops dead and the wrist folds.
+   */
+  stepIn(sv, sx) {
+    const d = this.dir, P = this.serve;
+    P.update(sv.style, 0, sx, sv.h, -d * 1.56, sv.sh, d);
+    tmp.copy(WRIST).applyQuaternion(P.q).add(P.pos);
+    q3.setFromEuler(eu.set(P.lean, (d > 0 ? 0 : Math.PI) + d * this.hand * P.turn, 0, 'YXZ')); const S = tmp3.set(-0.2, 0.44, 0).applyQuaternion(q3);
+    S.x += sx - this.hand * P.off; S.y += 0.9 - P.crouch; S.z -= d * (1.56 + P.back);
+    tmp.sub(S); const y = tmp.y, l = Math.hypot(tmp.x, tmp.z), can = Math.sqrt(Math.max(0, HIT * HIT - y * y));
+    if (l > can) this.closer.set(tmp.x, 0, tmp.z).multiplyScalar(1 - can / l); else this.closer.set(0, 0, 0);
+    // a forearm that comes in too flat folds the wrist: from nearer to the ball it points further down, like the blade
+    if (!P.near) return;
+    S.add(this.closer); mid.fromArray(P.elbow).applyQuaternion(q3); fx.copy(WRIST).applyQuaternion(P.q).add(P.pos); fy.set(0, 1, 0).applyQuaternion(P.q);
+    for (let near = 0; near < P.near && fy.angleTo(tmp.subVectors(fx, joint(S, fx, UPPER, FORE, mid, fz))) > FOLD; near += 0.01) { S.x += this.hand * 0.01; this.closer.x += this.hand * 0.01; }
   }
 
   /** Where the hips will be t seconds from now, on their way to G. */
@@ -316,4 +338,4 @@ export class RobotFigure {
   }
 }
 const hq = new THREE.Quaternion(), q3 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), ease = v => { v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); };
-const mid2 = V(), tmp3 = V(), fx = V(), fy = V(), fz = V(), fm = new THREE.Matrix4();
+const mid2 = V(), tmp3 = V(), eu = new THREE.Euler(), fx = V(), fy = V(), fz = V(), fm = new THREE.Matrix4();
