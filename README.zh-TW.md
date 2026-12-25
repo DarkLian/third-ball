@@ -1,0 +1,164 @@
+# Third Ball：桌球模擬器
+
+[English](README.md) | **繁體中文**
+
+**開始玩：https://darklian.github.io/third-ball/** （請在電腦上用 Chrome 或 Edge 開啟，需要滑鼠和鍵盤）
+
+[![八秒的比賽片段，從選手的眼睛看出去：繞網柱球、扣殺高吊球、背後擊球](media/preview.webp)](https://darklian.github.io/third-ball/media/match.mp4)
+
+*Axiom 對 Axiom，從選手的眼睛看出去。點圖片可以看有聲音的完整比賽（4 分 24 秒）。*
+
+遊戲完全免費。喜歡的話，歡迎[在 Ko-fi 贊助](https://ko-fi.com/darklian)。
+
+遊戲有繁體中文介面，在開始畫面下方就能切換語言。
+
+## 建議與問題回報
+
+不管想法大小，都歡迎告訴我。
+
+- **有建議、有疑問，或遇到錯誤：** 請[開一個 issue](https://github.com/DarkLian/third-ball/issues/new)。回報錯誤時，請寫下你做了什麼、發生了什麼事，以及使用的瀏覽器。
+- **自己改好了：** 請[送出 pull request](https://github.com/DarkLian/third-ball/pulls)，送出前請先執行 `npm test`。
+
+用中文或英文寫都可以。
+
+## 建置
+
+```sh
+npm install --ignore-scripts
+node build.mjs
+```
+
+完成後會產生 `table-tennis.html`，只有一個檔案，離線也能玩。
+
+`index.html` 是放在網路上的版本，同樣只有一個檔案。要一起產生的話：
+
+```sh
+node build.mjs https://darklian.github.io/third-ball/
+```
+
+## 程式碼
+
+### 遊戲本體
+
+- `src/physics.js`：球的飛行（空氣阻力、馬格努斯效應），以及球與球桌、球網、地板、膠皮的碰撞，每 1 毫秒計算一次，並檢查途中的碰撞
+- `src/solver.js`：算出揮拍時的拍面角度，不會直接動到球
+- `src/player.js`：把滑鼠和鍵盤的操作變成球拍動作。輔助程度在 `ASSISTS` 表
+  - 左右移動分成兩部分：`feet`（身體、視角和球拍一起移動，自動）和 `arm_`（球拍相對於身體的位置，只由滑鼠控制）
+- `src/ai.js`：七個機器人對手，實力在 `ROBOTS` 表
+- `src/feeds.js`：「練習接球」可以選的來球（`FEEDS`）、落點（`PLACES`），以及每一球的算法。想增加來球，就在 `FEEDS` 加一列，並在 `src/ui.js` 設定按鍵
+- `src/match.js`、`src/world.js`：規則和遊戲主迴圈，不需要 DOM，也能在 Node 執行
+
+### 畫面
+
+- `src/render/camera.js`：你的眼睛。對打時壓低，遇到高球時抬高，發球時靠近球的上方；正手發球時，就在那個身體的眼睛位置。視線高度超過 1.50 時，鏡頭會退到你身後
+- `src/render/hands.js`：你看得到的兩隻手臂
+  - 上臂穿著袖子，一定會延伸到畫面外；沒拿球拍的手在對打時幫你保持平衡，並避開球拍
+  - `OwnShade` 是你身體的其他部分，只看得到影子
+- `src/render/ownserve.js`：你自己的發球。壓低身體、側身站，手臂和球拍與端線平行，再隨著球起身、揮過球
+  - 正手發球都從同一個預備姿勢開始；反手發球時面對對手
+  - 正手發球的手臂接在完整的身體（`BODY`）上，姿勢參考頂尖選手的動作捕捉資料，並用機器人擺出來檢查過
+  - 每一側、每個按鍵、每個摩擦方向各有四個姿勢。`BODY`、`BODY_O`、`BODY_B` 分別是正手發球、逆旋轉發球（參考樊振東）和反手發球（參考 Ovtcharov）的身體姿勢
+  - 按 Q 球拍往左摩擦，按 E 往右，但球拍一定跟著你的手走；`player.js` 的 `serveStroke` 負責分辨引拍和揮拍
+- `src/render/serves.js`：機器人的發球動作。哪個機器人用哪些動作，由 `ROBOTS` 的 `serve.mix` 決定
+- `src/render/spectator.js`：「觀看比賽」的鏡頭，由兩個機器人對打，你在旁邊看
+- `src/render/` 的其他檔案、`src/ui.js`、`src/main.js`：畫面上的其他部分
+
+### 聲音
+
+- `src/audio.js`：播放聲音
+- `src/hits.js`：球拍和球桌的擊球錄音，剪自 freesound_community 在 [Pixabay](https://pixabay.com/service/license-summary/) 上的「Ping pong sample」。錄音適用 Pixabay 內容授權，不適用本遊戲的授權
+- `src/synth.js`：其他聲音，依照物體的振動計算出來；錄音無法播放時，擊球聲也由它產生
+  - 球拍聲和球桌聲的比例，是依照 [Aj_ 的「Ping pong sounds」](https://opengameart.org/content/ping-pong-sounds)（CC0）裡的兩段錄音調整的，遊戲裡沒有收錄這兩段
+
+## 測試
+
+`npm test` 會執行主要的測試，也可以單獨執行：
+
+<details>
+<summary><b>身體、視角和球拍</b></summary>
+
+| 檢查內容 | 指令 |
+|---|---|
+| 你的身體、視角和手臂 | `node test/person.mjs`<br>`node test/heights.mjs`<br>`node test/arm.mjs` |
+| 從你的眼睛看到的畫面 | `node test/view.mjs` |
+| 穩定視角 | `node test/steady.mjs` |
+| 畫面上沒有東西會突然跳動 | `node test/nojumps.mjs` |
+| 球拍像準星一樣移動 | `node test/crosshair.mjs` |
+| 瞄準要靠玩家自己 | `node test/blind.mjs` |
+| 你看到的球拍，就是實際擊球的球拍 | `node test/seeaim.mjs` |
+| 球拍留在畫面內，揮早或揮晚仍打得到球 | `node test/air.mjs` |
+| 球拍高度 | `node test/height.mjs` |
+| 手腕感受到的球拍重量 | `node test/wrist.mjs` |
+| 全身如何帶動揮拍 | `node test/alive.mjs` |
+| 每次揮拍時的上半身 | `node test/torso.mjs` |
+| 正手和反手各自的站位、視線和伸手距離 | `node test/common.mjs` |
+| 你的球拍，以及從哪一側發球 | `node test/own.mjs` |
+| 用按鍵走動 | `node test/walk.mjs` |
+| 沒有人會走進球桌裡 | `node test/walkin.mjs 6 5 60` |
+| 對照真實選手的身體和頭戴攝影機畫面：擊球瞬間不跳動、手臂不脫離肩膀、雙手和球拍不交叉，以及對手的手腕和脖子。加上 `LOOK=1` 會顯示最差的地方 | `node test/pro.mjs [serveR\|serveL\|rallyA\|rallyB\|foe]` |
+
+</details>
+
+<details>
+<summary><b>你的發球</b></summary>
+
+| 檢查內容 | 指令 |
+|---|---|
+| 發球由你的手控制，也可能揮空 | `node test/servehand.mjs` |
+| 發球方向跟著手的方向 | `node test/serveway.mjs` |
+| 發球前擺好球拍 | `node test/servelay.mjs` |
+| 發球前用 WASD 移動 | `node test/servewalk.mjs` |
+| 像真人一樣先引拍再發球 | `node test/humanserve.mjs` |
+| 發球的揮拍 | `node test/serveswing.mjs` |
+| 發球時持續揮過球，幀率不穩時也一樣 | `node test/servesmooth.mjs` |
+| 斜著推的發球 | `node test/serveangle.mjs` |
+| 橫向揮過的發球 | `node test/servesweep.mjs` |
+| 發球手臂的關節 | `node test/servearm.mjs` |
+| 發球時看到的畫面 | `node test/serveview.mjs` |
+| 發球時球拍留在畫面內 | `node test/serveseen.mjs` |
+| 發球時機 | `node test/serverisk.mjs` |
+| 發球高度 | `node test/serves.mjs` |
+| 沒有對手的發球練習 | `node test/solo.mjs` |
+
+</details>
+
+<details>
+<summary><b>來球、旋轉和聲音</b></summary>
+
+| 檢查內容 | 指令 |
+|---|---|
+| 高球、快球和側旋發球 | `node test/swings.mjs` |
+| 高球在你推滑鼠時擊出 | `node test/highball.mjs` |
+| 高球時側過身 | `node test/sideon.mjs` |
+| 短球時上身探到球桌上方 | `node test/short.mjs` |
+| 遠台球、高吊球和特技球 | `node test/longshots.mjs`<br>`node test/faraway.mjs`<br>`node test/tricks.mjs` |
+| 強烈旋轉，以及每次擊球只有一個聲音 | `node test/heavy.mjs` |
+| 旋轉和你看到的揮拍一致 | `node test/seenspin.mjs` |
+| 可以選的來球，以及慢動作揮拍 | `node test/feeds.mjs` |
+| 聲音，也能輸出成 wav 檔 | `node test/sound.test.mjs <資料夾>` |
+
+</details>
+
+<details>
+<summary><b>機器人和難度</b></summary>
+
+| 檢查內容 | 指令 |
+|---|---|
+| 每個機器人的打法、特技球和失誤 | `node test/variety.mjs 5 expert casual` |
+| 機器人的步法 | `node test/walking.mjs 5 6 60` |
+| 動作流暢 | `node test/motion.mjs 5 4` |
+| 球拍碰到球，以及正反手切換 | `node test/contact.mjs casual 5 expert 60` |
+| 不該有的失誤 | `node test/mistakes.mjs 5 expert casual 300` |
+| 動作粗糙時，球沒打上桌的比例 | `node test/wild.mjs 5 standard 2 200` |
+| 「觀看比賽」的鏡頭 | `node test/spectate.mjs` |
+| 難度模擬 | `sh test/all.sh 150` |
+
+</details>
+
+## 授權
+
+- **遊戲：** [PolyForm Noncommercial 1.0.0](LICENSE.md)。只要不是商業用途，都可以使用、修改和分享。
+- **[three.js](https://threejs.org)**（包含在網頁裡）：MIT 授權。
+- **擊球錄音：** [Pixabay 內容授權](https://pixabay.com/service/license-summary/)。
+
+中文翻譯僅供參考，授權內容以英文原文為準。
